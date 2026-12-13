@@ -1,0 +1,8 @@
+../Core/Src/encoder.c:3:6:Encoder_Init	8	static
+../Core/Src/encoder.c:41:6:Encoder_Reset	4	static
+../Core/Src/encoder.c:46:9:Encoder_Get_Left_Count	4	static
+../Core/Src/encoder.c:50:9:Encoder_Get_Right_Count	4	static
+../Core/Src/encoder.c:54:7:Encoder_Get_Left_Distance_MM	8	static
+../Core/Src/encoder.c:58:7:Encoder_Get_Right_Distance_MM	8	static
+../Core/Src/encoder.c:62:7:Encoder_Get_Distance_MM	16	static
+../Core/Src/encoder.c:70:7:Encoder_Get_Turn_Angle_Rad	24	static

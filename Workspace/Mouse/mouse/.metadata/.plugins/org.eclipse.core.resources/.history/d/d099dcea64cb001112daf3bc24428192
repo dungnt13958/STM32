@@ -1,0 +1,199 @@
+/**
+ * @file    main.c
+ * @brief   Chương trình chính giải mê cung 16x16 (Look-Ahead Flood Fill + Encoder/MPU Fusion):
+ *          - Khởi tạo ngoại vi, hiệu chuẩn tĩnh MPU6500 và bản đồ 16x16.
+ *          - Chế độ chờ: Hiển thị trạng thái tường Trái/Trước/Phải lên 4 LED.
+ *          - Nhấn ngắn PA0: Chạy giải mê cung từ (0,0) vào tâm (7,7)-(8,8).
+ *          - Nhấn giữ PA0: Xóa bản đồ và hiệu chuẩn lại Zero-bias cho Gyro.
+ */
+
+#include "stm32f4xx.h"
+#include "system_ui.h"
+#include "motor.h"
+#include "encoder.h"
+#include "mpu6500.h"
+#include "adc.h"
+#include "ir_sensor.h"
+#include "motion.h"
+#include "maze.h"
+#include <math.h>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846f
+#endif
+
+/* ====================================================================
+ * CÁC BIẾN THEO DÕI TRỰC TIẾP TRÊN LIVE EXPRESSIONS (STM32CubeIDE)
+ * ==================================================================== */
+volatile uint8_t  dbg_mouse_x        = 0U;    // Tọa độ X hiện tại (0 -> 15)
+volatile uint8_t  dbg_mouse_y        = 0U;    // Tọa độ Y hiện tại (0 -> 15)
+volatile uint8_t  dbg_mouse_dir      = 0U;    // Hướng hiện tại (0: Bắc, 1: Đông, 2: Nam, 3: Tây)
+volatile uint16_t dbg_dist_to_goal   = 0U;    // Số bước ước tính từ ô hiện tại tới tâm
+volatile uint8_t  dbg_goal_reached   = 0U;    // 1: Đã chạm vùng đích (7,7)-(8,8)
+volatile uint8_t  dbg_run_count      = 0U;    // Số lượt đã chạy từ ô xuất phát
+volatile float    dbg_pose_theta_deg = 0.0f;  // Góc hướng thực tế của xe (độ)
+
+/**
+ * @brief Đồng bộ dữ liệu trạng thái mê cung và góc hướng ra các biến Live Expressions
+ */
+static void Main_Update_Debug_Vars(void)
+{
+    dbg_mouse_x        = robot_x;
+    dbg_mouse_y        = robot_y;
+    dbg_mouse_dir      = (uint8_t)robot_dir;
+    dbg_dist_to_goal   = maze_dist[robot_x][robot_y];
+    dbg_goal_reached   = Maze_Is_At_Goal() ? 1U : 0U;
+    dbg_pose_theta_deg = robot_pose.theta * (180.0f / (float)M_PI);
+}
+
+/**
+ * @brief Hiển thị trạng thái phát hiện tường của cảm biến IR lên 4 LED khi xe đứng chờ
+ */
+static void Main_Display_Walls_On_LEDs(void)
+{
+    /* LED1 (PB2) - Tường Trái */
+    if (sensor.SeeLeftWall) {
+        GPIOB->BSRR = (1U << 2U);
+    } else {
+        GPIOB->BSRR = (1U << (2U + 16U));
+    }
+
+    /* LED2 (PB1) & LED3 (PB0) - Tường Trước */
+    if (sensor.SeeFrontWall) {
+        GPIOB->BSRR = (1U << 1U) | (1U << 0U);
+    } else {
+        GPIOB->BSRR = (1U << (1U + 16U)) | (1U << (0U + 16U));
+    }
+
+    /* LED4 (PA7) - Tường Phải */
+    if (sensor.SeeRightWall) {
+        GPIOA->BSRR = (1U << 7U);
+    } else {
+        GPIOA->BSRR = (1U << (7U + 16U));
+    }
+}
+
+/**
+ * @brief Đếm ngược 1.5 giây chớp tắt 4 LED trước khi xe xuất phát
+ */
+static void Main_Countdown_Before_Start(void)
+{
+    for (uint8_t i = 0U; i < 3U; i++)
+    {
+        UI_All_LEDs_On();
+        Motion_Delay_MS(150U);
+        UI_All_LEDs_Off();
+        Motion_Delay_MS(150U);
+    }
+    Motion_Delay_MS(600U);
+}
+
+/**
+ * @brief Đặt lại tọa độ vật lý và odometry về gốc xuất phát (0,0) hướng Bắc
+ *        nhưng vẫn giữ nguyên bản đồ tường (maze_walls) đã quét được.
+ */
+static void Main_Reset_Pose_At_Start_Cell(void)
+{
+    __disable_irq();
+    Encoder_Reset();
+
+    robot_pose.x         = 0.0f;
+    robot_pose.y         = 0.0f;
+    robot_pose.theta     = 0.0f;
+    robot_pose.v_linear  = 0.0f;
+    robot_pose.w_angular = 0.0f;
+    target_heading_rad   = 0.0f;
+
+    robot_x              = 0U;
+    robot_y              = 0U;
+    robot_dir            = DIR_NORTH;
+    __enable_irq();
+}
+
+int main(void)
+{
+    /* 1. Khởi tạo toàn bộ ngoại vi phần cứng và vòng lặp điều khiển 200Hz */
+    UI_Init();
+    Motor_Init();
+    Encoder_Init();
+    MPU_Init();
+    IR_Init();
+    Motion_Init();
+
+    /* 2. Khởi tạo bản đồ 16x16, tường biên và ô xuất phát (0,0) */
+    Maze_Init();
+
+    /* 3. Hiệu chuẩn tĩnh điểm 0 cho Gyro MPU6500 (Giữ xe đứng yên hoàn toàn) */
+    UI_All_LEDs_On();
+    Motion_Delay_MS(400U);
+    MPU_Calibrate_Zero();
+    UI_All_LEDs_Off();
+    Motion_Delay_MS(300U);
+
+    /* 4. Bật cảm biến hồng ngoại và nháy LED1 báo hiệu sẵn sàng */
+    IR_Enable();
+    UI_Blink_LED1(3U, 100U);
+
+    while (1)
+    {
+        /* Liên tục đọc IR và cập nhật đèn LED + biến Debug khi xe đứng chờ ở (0,0) */
+        IR_Update();
+        Main_Update_Debug_Vars();
+        Main_Display_Walls_On_LEDs();
+
+        Button_Event_t btn = UI_Read_Button();
+
+        if (btn == BTN_EVENT_SHORT_CLICK)
+        {
+            /* --- BẮT ĐẦU LƯỢT CHẠY GIẢI MÊ CUNG TỪ Ô (0,0) --- */
+            dbg_run_count++;
+            Main_Countdown_Before_Start();
+
+            /* Khóa gốc tọa độ tại (0,0) hướng Bắc */
+            Main_Reset_Pose_At_Start_Cell();
+            Main_Update_Debug_Vars();
+
+            /* Thực thi giải thuật Look-Ahead Flood Fill tiến vào tâm (7,7)-(8,8) */
+            Maze_Explore_To_Goal();
+
+            /* Khi đã vào tâm (hoặc dừng an toàn): Phanh cứng và cập nhật trạng thái */
+            Motor_Short_Brake();
+            Main_Update_Debug_Vars();
+
+            /* Nhấp nháy 4 LED báo hiệu đã hoàn thành lượt chạy.
+             * Nhấc xe đặt lại về ô (0,0) rồi bấm PA0 để thoát trạng thái chờ này. */
+            while (UI_Read_Button() == BTN_EVENT_NONE)
+            {
+                UI_All_LEDs_On();
+                Motion_Delay_MS(180U);
+                UI_All_LEDs_Off();
+                Motion_Delay_MS(180U);
+                Main_Update_Debug_Vars();
+            }
+
+            /* Đưa tọa độ logic về lại (0,0) để sẵn sàng cho lượt chạy tiếp theo */
+            Main_Reset_Pose_At_Start_Cell();
+            UI_All_LEDs_Off();
+            Motion_Delay_MS(400U);
+            IR_Enable();
+        }
+        else if (btn == BTN_EVENT_LONG_PRESS)
+        {
+            /* --- XÓA BẢN ĐỒ MÊ CUNG & CÂN CHỈNH LẠI GYRO --- */
+            Motor_Short_Brake();
+            UI_All_LEDs_On();
+            Motion_Delay_MS(500U);
+
+            MPU_Calibrate_Zero();
+            Maze_Init();
+            Main_Reset_Pose_At_Start_Cell();
+            dbg_run_count = 0U;
+
+            UI_All_LEDs_Off();
+            UI_Blink_LED1(5U, 80U);
+            IR_Enable();
+        }
+
+        Motion_Delay_MS(10U);
+    }
+}

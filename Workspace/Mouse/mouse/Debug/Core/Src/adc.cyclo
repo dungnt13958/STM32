@@ -1,0 +1,9 @@
+../Core/Src/adc.c:8:13:ADC_Delay_Peak	2
+../Core/Src/adc.c:16:17:ADC_Read_Channel	3
+../Core/Src/adc.c:37:17:ADC_Positive_Difference	2
+../Core/Src/adc.c:46:6:adc_begin	3
+../Core/Src/adc.c:127:6:adc_update	1
+../Core/Src/adc.c:179:10:adc_get_FL	1
+../Core/Src/adc.c:184:10:adc_get_L	1
+../Core/Src/adc.c:189:10:adc_get_R	1
+../Core/Src/adc.c:194:10:adc_get_FR	1

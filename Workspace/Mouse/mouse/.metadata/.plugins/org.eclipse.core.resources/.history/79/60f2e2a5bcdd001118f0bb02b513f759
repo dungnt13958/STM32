@@ -1,0 +1,84 @@
+/**
+ * @file    bt_hc05.h
+ * @brief   Giao tiep Bluetooth HC-05 cho STM32F411 (thanh ghi CMSIS, khong can HAL / CubeMX).
+ *
+ *  - NHAN : ngat RXNE -> xu ly ngay cac lenh '?', '1', '0'; lenh khac xep hang cho main lay bang BT_Get_Command().
+ *  - GUI  : ring buffer 256 byte + ngat TXE, KHONG BAO GIO chan CPU (goi duoc tu ISR 5ms).
+ *
+ *  Ban tin telemetry (text CSV, ket thuc \r\n):
+ *      t_ms,enc_l,enc_r,angle_deg
+ *      12345,1234,1230,89.57
+ *    t_ms      : sys_tick_ms
+ *    enc_l/r   : tong xung encoder TICH LUY tung banh (da nhan dau, tien = duong)
+ *    angle_deg : goc huong cua xe (gyro), -180..+180, DUONG = quay TRAI (nguoc chieu kim dong ho)
+ *
+ *  Lenh tu dien thoai / PC (khong can ky tu ket thuc dong):
+ *      '?'  gui 1 ban tin ngay
+ *      '1'  bat gui lien tuc (gui kem dong tieu de cot)
+ *      '0'  tat gui lien tuc
+ *      ky tu khac -> main lay bang BT_Get_Command()  (vi du 'Z' = reset odometry)
+ *
+ *  Day dien mac dinh (USART1):  PA9 (TX) -> RXD HC-05 ;  PA10 (RX) <- TXD HC-05 ; GND chung.
+ *  Neu dung CubeMX: KHONG bat USART1 trong CubeMX (hoac xoa USART1_IRQHandler trong stm32f4xx_it.c),
+ *  vi file nay tu dinh nghia USART1_IRQHandler.
+ */
+#ifndef BT_HC05_H
+#define BT_HC05_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* ================= CAU HINH (doi cho khop mach cua ban) ================= */
+#ifndef BT_USART
+#define BT_USART               USART1
+#define BT_USART_IRQn          USART1_IRQn
+#define BT_USART_IRQHandler    USART1_IRQHandler
+#define BT_USART_ON_APB2       1U          /* 1: USART1/USART6 (APB2) ; 0: USART2 (APB1) */
+#define BT_USART_CLK_EN()      (RCC->APB2ENR |= RCC_APB2ENR_USART1EN)
+#define BT_GPIO                GPIOA
+#define BT_GPIO_CLK_EN()       (RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN)
+#define BT_TX_PIN              9U
+#define BT_RX_PIN              10U
+#define BT_GPIO_AF             7U          /* USART1/2 = AF7 ; USART6 = AF8 */
+#endif
+/* Vi du USART2 (PA2 TX / PA3 RX): BT_USART=USART2, IRQn=USART2_IRQn, Handler=USART2_IRQHandler,
+ *   ON_APB2=0, USART_CLK_EN = (RCC->APB1ENR |= RCC_APB1ENR_USART2EN), TX_PIN=2, RX_PIN=3, AF=7 */
+
+#ifndef BT_IRQ_PRIORITY
+#define BT_IRQ_PRIORITY        5U
+#endif
+
+#ifndef BT_STREAM_PERIOD_MS
+#define BT_STREAM_PERIOD_MS    100U        /* chu ky gui lien tuc (boi so cua 5ms). 9600 baud: >= 100ms; >= 38400 baud: co the 20ms */
+#endif
+
+#ifndef BT_STREAM_DEFAULT_ON
+#define BT_STREAM_DEFAULT_ON   0U          /* 1 = tu gui lien tuc ngay khi khoi dong */
+#endif
+
+/* ================= API ================= */
+
+/** Khoi tao USART + GPIO + NVIC. baud: 9600 (HC-05 mac dinh che do du lieu) hoac toc do da cai bang AT+UART. */
+void BT_Init(uint32_t baud);
+
+/** Goi MOT LAN moi tick 5ms (trong Motion_SysTick_Handler_5ms, sau khi cap nhat odometry).
+ *  Khong chan; neu bo dem day thi bo qua ban tin do. */
+void BT_Tick_5ms(uint32_t t_ms, int32_t enc_l, int32_t enc_r, float theta_rad);
+
+/** Bat (1) / tat (0) gui telemetry lien tuc tu code (tuong duong gui '1' / '0' tu dien thoai). */
+void BT_Stream_Enable(uint8_t on);
+
+/** Lay 1 lenh (ky tu) tu hang doi cho main; tra ve 0 neu khong co. Goi trong while(1) cua main. */
+char BT_Get_Command(void);
+
+/** Gui chuoi bat ky (an toan goi tu main hoac ISR, khong chan). Tra ve 1 neu da xep hang, 0 neu day bo dem. */
+uint8_t BT_Send_String(const char *s);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* BT_HC05_H */

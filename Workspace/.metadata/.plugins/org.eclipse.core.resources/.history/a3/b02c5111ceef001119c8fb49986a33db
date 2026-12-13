@@ -1,0 +1,17 @@
+#include "encoder.h"
+#include "stm_pin.h"
+#include "main.h"
+#include "pwm.h"
+volatile int32_t leftPulseCount = 0;
+volatile int32_t rightPulseCount = 0;
+int main(void)
+{
+	leftEncoder_init();
+	rightEncoder_init();
+
+	while(1)
+	{
+		leftPulseCount = (int32_t)TIM2->CNT;
+		rightPulseCount = (int32_t)TIM3->CNT;
+	}
+}

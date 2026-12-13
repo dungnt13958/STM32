@@ -1,0 +1,10 @@
+17:12:06 **** Build of configuration Debug for project Interrupt ****
+make -j12 all 
+arm-none-eabi-size  Interrupt.elf 
+   text	   data	    bss	    dec	    hex	filename
+   1224	      4	   1572	   2800	    af0	Interrupt.elf
+Finished building: default.size.stdout
+ 
+
+17:12:07 Build Finished. 0 errors, 0 warnings. (took 1s.211ms)
+

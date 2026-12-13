@@ -1,0 +1,13 @@
+/*
+ * robotConfi.h
+ *
+ *  Created on: Dec 12, 2026
+ *      Author: nguye
+ */
+
+#ifndef INC_ROBOTCONFIG_H_
+#define INC_ROBOTCONFIG_H_
+
+typedef struct robot_data_t
+
+#endif /* INC_ROBOTCONFIG_H_ */

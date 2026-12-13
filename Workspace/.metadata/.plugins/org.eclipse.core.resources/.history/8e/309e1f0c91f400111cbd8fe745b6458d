@@ -1,0 +1,19 @@
+/*
+ * mpu6050.c
+ *
+ *  Created on: Dec 10, 2026
+ *      Author: nguye
+ */
+#include "mpu6050.h"
+
+void mpu6050_i2c3_init(void)
+{
+	clock_en(GPIO_PORT_A);
+	clock_en(GPIO_PORT_C);
+	pinMode(GPIOA, 8, AFF, PULLUP);
+	pinMode(GPIOC, 9, AFF, PULLUP);
+	GPIOA->AFR[1] &= ~(0xFu << (4u * 0));
+	GPIOA->AFR[1] |= (4u << (4u * 0));
+	GPIOC->AFR[1] &= ~(0xFu << (4u * 1));
+	GPIOC->AFR[1] |= (4u << (4u * 1));
+}

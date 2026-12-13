@@ -1,0 +1,36 @@
+#include "encoder.h"
+#include "stm_pin.h"
+#include "main.h"
+#include "pwm.h"
+#include "mpu6050.h"
+volatile int32_t leftPulseCount = 0;
+volatile int32_t rightPulseCount = 0;
+
+mpu6050_data_t mpu = {0};
+int main(void)
+{
+	HAL_Init();
+	clock_en(GPIO_PORT_C);
+	leftEncoder_init();
+	rightEncoder_init();
+	motors_init();
+	pinMode(GPIOC, 0, OUTPUT);
+	pinMode(GPIOC, 1, OUTPUT);
+	pinMode(GPIOC, 2, OUTPUT);
+	pinMode(GPIOC, 3, OUTPUT);
+
+	GPIOC->ODR |= 1u << 1;
+	GPIOC->ODR &= ~(1u << 0);
+	GPIOC->ODR |= 1u << 2;
+	GPIOC->ODR &= ~(1u << 3);
+	pwmSet_CH1(200);
+	pwmSet_CH2(200);
+	mpu6050_i2c3_init();
+	mpu6050_initConfig();
+	while(1)
+	{
+		read_mpu(&mpu);
+		leftPulseCount = leftEncoder_getCount();
+		rightPulseCount = rightEncoder_getCount();
+	}
+}

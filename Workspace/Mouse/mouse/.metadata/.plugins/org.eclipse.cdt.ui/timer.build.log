@@ -1,0 +1,10 @@
+17:12:11 **** Build of configuration Debug for project timer ****
+make -j12 all 
+arm-none-eabi-size  timer.elf 
+   text	   data	    bss	    dec	    hex	filename
+   1192	      4	   1572	   2768	    ad0	timer.elf
+Finished building: default.size.stdout
+ 
+
+17:12:12 Build Finished. 0 errors, 0 warnings. (took 296ms)
+

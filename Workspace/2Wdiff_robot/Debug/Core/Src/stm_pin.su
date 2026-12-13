@@ -1,0 +1,2 @@
+../Core/Src/stm_pin.c:9:6:clock_en	24	static
+../Core/Src/stm_pin.c:16:6:pinMode_ex	32	static

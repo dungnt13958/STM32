@@ -1,0 +1,107 @@
+#ifndef INC_MOTION_H_
+#define INC_MOTION_H_
+
+#include "stm32f4xx.h"
+#include <stdint.h>
+#include <stdbool.h>
+#include <math.h>
+
+/* ================= THONG SO CO KHI & ENCODER ================= */
+#define ENCODER_PPR                 640.0f                         // 2772 xung / vong
+
+#define PI_CONST                    3.14159265358979323846f
+
+/* He so tinh chinh quang duong thuc te:
+ * - Neu xe di THIEU (vi du chi duoc 16.5cm): Tang DIST_CALIB_SCALE len (vi du 18.0f / 16.5f = 1.09f)
+ * - Neu xe di THUA  (vi du vut qua 19.5cm) : Giam DIST_CALIB_SCALE xuong (vi du 18.0f / 19.5f = 0.92f)
+ */
+#define DIST_CALIB_SCALE            1.00f
+#define MOTION_PULSES_PER_MM        ((ENCODER_PPR / WHEEL_CIRCUMFERENCE_MM) * DIST_CALIB_SCALE)
+
+#define WHEEL_TRACK_L               74.0f    // Khoang cach truc banh L = 74mm
+#define CELL_SIZE_MM                180.0f   // Chuan 1 o = 180mm (18cm)
+#define STOP_BRAKE_LEAD_MM          2.5f     // Ngat som 2.5mm bu quan tinh truot khi phanh
+
+/* ================= THONG SO VAN TOC & GIA TOC ================= */
+#define V_BASE_INIT                 320.0f   // Van toc nen du khoe de khong bi dung non
+#define V_TARGET_DEFAULT            1599.0f   // Van toc hanh trinh on dinh
+#define V_MAX_LIMIT                 1599.0f  // Gioi han PWM toi da (100% ARR TIM1)
+#define V_MIN_LIMIT                 220.0f   // Gioi han PWM toi thieu thang ma sat
+#define ACCEL_DEFAULT               1800.0f  // Gia toc tang toc a
+#define DECEL_DIST_MM               60.0f    // Khoang cach bat dau giam toc ve v_base (60mm cuoi)
+#define PWM_MAX_SLEW_RATE           45.0f    // Gioi han do doc xung PWM moi 5ms chong giat
+
+/* ================= HE SO PID GOC IMU (DA CHUAN HOA CHO L = 74MM) ================= */
+/* Luu y: Vi cong thuc nhan voi (L / 2) = 37.0, KP = 12.0 tuong duong 444 PWM/rad */
+#define IMU_KP                      10.0f
+#define IMU_KI                      0.0f
+#define IMU_KD                      0.3f
+
+/* ================= NGUONG CAM BIEN HONG NGOAI (NORM) ================= */
+#define IR_NO_WALL_THRESHOLD        2.0f     // norm < 4.0: Khong co tuong
+#define IR_TARGET_NORM              15.0f    // Nguong can bang muc tieu: 15
+#define IR_TARGET_TOLERANCE         2.0f     // Dung sai cho phep: +-2 (13..17)
+#define IR_TRIGGER_HIGH_NORM        20.0f    // Vuot qua 20 -> Kich hoat k de ep ve 15 +- 2
+#define IR_KP_STEER                 10.0f    // He so danh lai IR muot, khong gay V_FORWARD bi lac
+#define K_IR_WEIGHT_ACTIVE          1.0f     // Trong so k khi kich hoat chech huong nguoc lai
+
+/* ================= CAU TRUC TRANG THAI ROBOT ================= */
+typedef enum {
+    MOTION_STOP = 0,
+    MOTION_FORWARD,
+    MOTION_TURN
+} MotionMode_t;
+
+typedef struct {
+    float x;
+    float y;
+    float theta;
+    float v_linear;
+    float w_angular;
+} RobotPose_t;
+
+extern volatile RobotPose_t robot_pose;
+extern volatile float       target_heading_rad;
+extern volatile uint8_t     forward_done;
+extern volatile uint8_t     turn_done;
+extern volatile uint32_t    sys_tick_ms;
+
+/* Bien debug xem truc tiep tren Live Expressions */
+extern volatile int32_t     debug_enc_l;
+extern volatile int32_t     debug_enc_r;
+extern volatile float       debug_traveled_mm;
+
+/* Bien toan cuc theo thiet ke thuat toan */
+extern float v_linear;
+extern float v_base;
+extern float v_max;
+extern float v_min;
+extern float a_accel;
+extern float L;
+extern float k_weight;
+
+extern float vr1, vl1;
+extern float vr2, vl2;
+extern float vr, vl;
+
+/* ================= NGUYEN MAU 6 HAM COT LOI ================= */
+float V_Linear(float v_target);
+void  Motion_FD_IMU(float v_target, float dt, float rad_target);
+void  Motion_FD_IR(float v_lin);
+void  V_FORWARD(void);
+void  norm(void);
+void  turn(float R, float v_turn_base);
+
+/* ================= HAM KHOI TAO & DIEU HUONG CAP CAO ================= */
+void  Motion_Init(void);
+void  Odometry_Reset(void);
+void  Motion_Delay_MS(uint32_t ms);
+void  Motion_SysTick_Handler_5ms(void);
+
+void  Move_Forward_Kinematics(float distance_mm);
+void  Move_Forward_One_Cell(void);
+void  Turn_Left_90(void);
+void  Turn_Right_90(void);
+void  Turn_Around_180(void);
+
+#endif /* INC_MOTION_H_ */

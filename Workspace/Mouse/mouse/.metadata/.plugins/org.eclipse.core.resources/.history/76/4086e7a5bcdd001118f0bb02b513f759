@@ -1,0 +1,597 @@
+/**
+ * @file    main.c
+ * @brief   Chuong trinh chinh STM32F411: chon MODE bang nut bam / HC-05.
+ *
+ *          MODE 1 (LED1) : GIAI ME CUNG nap san (maze.c), di lien mach.
+ *          MODE 2 (LED2) : DOC ENCODER - keo xe bang tay, xem encoder / quang duong / goc.
+ *          MODE 3 (LED3) : TU RE 90 DO - xe tu re trai x4 roi phai x4, do do chinh xac.
+ *
+ *          CHON & CHAY:
+ *            - Bam NGAN nut        : doi mode (LED1/2/3 sang theo mode dang chon)
+ *            - Bam GIU nut (0.8s)  : chay mode dang chon
+ *            - Che tay truoc cam bien IR trai : chay mode dang chon (khong can cham xe)
+ *            - HC-05: 'R' = mode 1, 'E' = mode 2, 'T' = mode 3 (chay ngay)
+ *
+ *          MODE 2: LED hien thi so o 180mm da di (nhi phan); bam ngan = ve 0; bam giu / gui 'X' = thoat.
+ *                  Du lieu encoder + goc duoc gui lien tuc qua HC-05 (t_ms,enc_l,enc_r,angle_deg).
+ */
+
+#include "stm32f4xx.h"
+#include "system_ui.h"
+#include "motor.h"
+#include "encoder.h"
+#include "mpu6500.h"
+#include "ir_sensor.h"
+#include "motion.h"
+#include "maze.h"
+#include "bt_hc05.h"
+
+#include <math.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+/* Ham / bien trong motion.c (nen khai bao them vao motion.h). Khai bao lai o day cho chac. */
+void Move_Forward_Cells(uint8_t cells);
+void Motion_Set_Coast(uint8_t enable);
+extern volatile int32_t odo_enc_l;            /* tong xung encoder tich luy (tien = duong) */
+extern volatile int32_t odo_enc_r;
+extern volatile uint8_t debug_turn_timeout;   /* 1 = lan re gan nhat het timeout (chua on dinh) */
+extern volatile float   debug_turn_err_rad;
+extern volatile float   debug_traveled_mm;      /* quang duong (mm) cua lan chay hien tai, tinh trong ISR 5ms */
+extern volatile RobotPose_t robot_pose;
+
+/* Đặt = 1 nếu muốn vừa chạy theo bản đồ nạp sẵn vừa bổ sung tường mới từ IR */
+#define ALLOW_IR_UPDATE_NEW_WALLS       0
+#define HAND_TRIGGER_LEFT_THRESHOLD     75
+
+/* ================= CAC MODE ================= */
+typedef enum
+{
+    APP_MODE_MAZE    = 1U,
+    APP_MODE_ENCODER = 2U,
+    APP_MODE_TURN90  = 3U
+} AppMode_t;
+
+#define APP_MODE_FIRST      APP_MODE_MAZE
+#define APP_MODE_LAST       APP_MODE_TURN90
+#ifndef APP_MODE_DEFAULT
+#define APP_MODE_DEFAULT    APP_MODE_ENCODER     /* mode chon san khi khoi dong (an toan: khong tu chay me cung) */
+#endif
+
+/* MODE 3: TU RE 90 DO */
+#define TURN_TEST_REPEAT            4U           /* so lan re moi chieu: 4 x 90 = 1 vong tron day du */
+#define TURN_TEST_PAUSE_MS          600U         /* nghi giua cac lan re (de nhin / do sai so) */
+#define TURN_TEST_USE_WALL_ALIGN    0            /* 0 = tat IR, re thuan tuy bang gyro; 1 = giu IR (co tuong sau thi lui can chinh) */
+
+#define RAD_TO_DEG_F                57.2957795f
+
+/* ================= DI LIEN MACH =================
+ * Ban do nap san (ALLOW_IR_UPDATE_NEW_WALLS = 0): gop toi da MAX_RUN_CELLS o thang thanh 1 lan chay.
+ * Dang bo sung tuong moi bang IR (= 1): phai dung doc tuong tai tung o nen KHONG gop (1 o/lan). */
+#if (ALLOW_IR_UPDATE_NEW_WALLS == 1)
+#define MAX_RUN_CELLS   1U
+#else
+#define MAX_RUN_CELLS   15U
+#endif
+
+#ifndef MAZE_SIZE
+#define MAZE_SIZE       16
+#endif
+
+static const uint8_t wall_bit[4] = { WALL_NORTH, WALL_EAST, WALL_SOUTH, WALL_WEST };
+
+/* Do doi o khi di 1 o theo tung huong (thu tu N, E, S, W giong wall_bit / Direction_t).
+ * QUY UOC MAC DINH: BAC = y + 1, DONG = x + 1. Neu maze.c cua ban quy uoc khac thi sua 2 bang nay.
+ * Neu sai quy uoc, phan kiem chung ben duoi se tu huy viec gop o va xe quay ve di tung o nhu cu. */
+static const int8_t dir_dx[4] = {  0, 1,  0, -1 };
+static const int8_t dir_dy[4] = {  1, 0, -1,  0 };
+
+/* Xem tren Live Expressions: so o cua lan chay gan nhat (>= 2 nghia la dang di lien mach) */
+volatile uint8_t debug_run_cells = 0U;
+
+/* Xem tren Live Expressions: MODE 2 (doc encoder) */
+volatile int32_t view_enc_l     = 0;       /* tong xung banh trai (tich luy) */
+volatile int32_t view_enc_r     = 0;       /* tong xung banh phai (tich luy) */
+volatile float   view_dist_mm   = 0.0f;    /* quang duong (mm) theo he quy chieu da hieu chuan */
+volatile float   view_angle_deg = 0.0f;    /* goc huong (do), + = quay trai */
+
+/* Xem tren Live Expressions: MODE 3 (tu re 90 do) */
+volatile uint8_t turn_test_count       = 0U;      /* so lan re da thuc hien */
+volatile uint8_t turn_test_timeouts    = 0U;      /* so lan bi het timeout (chua on dinh) */
+volatile float   turn_test_err_max_deg = 0.0f;    /* sai so goc lon nhat sau khi re xong (do) */
+
+static void Main_Set_4LEDs(uint8_t l1, uint8_t l2, uint8_t l3, uint8_t l4)
+{
+    if (l1) GPIOB->BSRR = (1U << 2U); else GPIOB->BSRR = (1U << (2U + 16U));
+    if (l2) GPIOB->BSRR = (1U << 1U); else GPIOB->BSRR = (1U << (1U + 16U));
+    if (l3) GPIOB->BSRR = (1U << 0U); else GPIOB->BSRR = (1U << (0U + 16U));
+    if (l4) GPIOA->BSRR = (1U << 7U); else GPIOA->BSRR = (1U << (7U + 16U));
+}
+
+static void Main_Countdown_3s(void)
+{
+    for (uint8_t i = 0U; i < 3U; i++)
+    {
+        UI_All_LEDs_On();
+        Motion_Delay_MS(150U);
+        UI_All_LEDs_Off();
+        Motion_Delay_MS(150U);
+    }
+    Motion_Delay_MS(300U);
+}
+
+static void Main_Goal_Celebration(void)
+{
+    for (uint8_t i = 0U; i < 8U; i++)
+    {
+        Main_Set_4LEDs(1U, 0U, 0U, 0U); Motion_Delay_MS(50U);
+        Main_Set_4LEDs(0U, 1U, 0U, 0U); Motion_Delay_MS(50U);
+        Main_Set_4LEDs(0U, 0U, 1U, 0U); Motion_Delay_MS(50U);
+        Main_Set_4LEDs(0U, 0U, 0U, 1U); Motion_Delay_MS(50U);
+    }
+    UI_All_LEDs_On();
+}
+
+static bool Main_Wait_Hand_Trigger(void)
+{
+    static uint8_t hold_cnt = 0U;
+
+    IR_Update();
+
+    if ((sensor.lss_val >= HAND_TRIGGER_LEFT_THRESHOLD) || Sensors_OccludedLeft())
+    {
+        hold_cnt++;
+        if (hold_cnt >= 3U)
+        {
+            hold_cnt = 0U;
+            return true;
+        }
+    }
+    else
+    {
+        hold_cnt = 0U;
+    }
+
+    return false;
+}
+
+static void Main_Turn_To_Heading(Direction_t target_dir)
+{
+    int8_t turn_diff = (int8_t)target_dir - (int8_t)robot_dir;
+
+    if (turn_diff == 1 || turn_diff == -3)
+    {
+        Turn_Right_90();
+        Motion_Delay_MS(40U);
+    }
+    else if (turn_diff == -1 || turn_diff == 3)
+    {
+        Turn_Left_90();
+        Motion_Delay_MS(40U);
+    }
+    else if (turn_diff == 2 || turn_diff == -2)
+    {
+        Turn_Around_180();
+        Motion_Delay_MS(40U);
+    }
+
+    robot_dir = target_dir;
+}
+
+/* Da toi dich cua giai doan hien tai chua: to_start = 0 -> vung dich (7,7)-(8,8); 1 -> o (0,0) */
+static bool Main_At_Target(bool to_start)
+{
+    if (to_start)
+    {
+        return (robot_x == 0U) && (robot_y == 0U);
+    }
+    return Maze_Is_At_Goal();
+}
+
+/**
+ * @brief Dem so o lien tiep co the chay THANG theo first_dir ma khong phai dung giua duong.
+ *        Mo phong bang cach tam thoi doi robot_x / robot_y / robot_dir de hoi
+ *        Maze_Get_Best_Direction() o tung o tiep theo, xong khoi phuc lai nguyen trang.
+ *        Dung gop khi: khong co tuong chan, o ke tiep gan dich hon (kiem chung quy uoc huong),
+ *        chua toi dich, va huong tot nhat o o ke tiep van la huong cu.
+ */
+static uint8_t Main_Plan_Straight_Cells(Direction_t first_dir, bool to_start)
+{
+    const uint8_t     save_x   = robot_x;
+    const uint8_t     save_y   = robot_y;
+    const Direction_t save_dir = robot_dir;
+
+    const Direction_t dir   = first_dir;
+    uint8_t           cells = 0U;
+
+    while (cells < MAX_RUN_CELLS)
+    {
+        /* Co tuong chan phia truoc o mo phong hien tai -> het duong thang */
+        if ((maze_walls[robot_x][robot_y] & wall_bit[(uint8_t)dir]) != 0U)
+        {
+            break;
+        }
+
+        int16_t nx = (int16_t)robot_x + (int16_t)dir_dx[(uint8_t)dir];
+        int16_t ny = (int16_t)robot_y + (int16_t)dir_dy[(uint8_t)dir];
+
+        if ((nx < 0) || (ny < 0) || (nx >= MAZE_SIZE) || (ny >= MAZE_SIZE))
+        {
+            break;
+        }
+
+        /* Kiem chung quy uoc huong (dir_dx / dir_dy): buoc di phai di xuong doc theo flood fill.
+         * Neu sai quy uoc thi dung gop o, caller se quay ve Maze_Execute_Move() an toan. */
+        if (maze_dist[nx][ny] >= maze_dist[robot_x][robot_y])
+        {
+            break;
+        }
+
+        robot_x   = (uint8_t)nx;
+        robot_y   = (uint8_t)ny;
+        robot_dir = dir;
+        cells++;
+
+        if (Main_At_Target(to_start))
+        {
+            break;
+        }
+
+        Direction_t next_dir = Maze_Get_Best_Direction();
+        if (((uint8_t)next_dir >= 4U) || (next_dir != dir))
+        {
+            break;
+        }
+    }
+
+    robot_x   = save_x;
+    robot_y   = save_y;
+    robot_dir = save_dir;
+
+    return cells;
+}
+
+/**
+ * @brief Quay ve huong dir (neu can) roi chay LIEN MACH 'cells' o, cap nhat lai toa do robot.
+ */
+static void Main_Run_Straight(Direction_t dir, uint8_t cells)
+{
+    Main_Turn_To_Heading(dir);
+
+    Move_Forward_Cells(cells);
+
+    robot_x = (uint8_t)((int16_t)robot_x + ((int16_t)cells * (int16_t)dir_dx[(uint8_t)dir]));
+    robot_y = (uint8_t)((int16_t)robot_y + ((int16_t)cells * (int16_t)dir_dy[(uint8_t)dir]));
+}
+
+/**
+ * @brief Thuc hien 1 "doan duong" theo huong next_dir: gop cac o thang lien tiep neu co the,
+ *        con lai (chi 1 o) giu nguyen cach cu Maze_Execute_Move() cua maze.c.
+ */
+static void Main_Move_Continuous(Direction_t next_dir, bool to_start)
+{
+    uint8_t cells = Main_Plan_Straight_Cells(next_dir, to_start);
+
+    debug_run_cells = cells;
+
+    if (cells >= 2U)
+    {
+        Main_Run_Straight(next_dir, cells);
+    }
+    else
+    {
+        Maze_Execute_Move(next_dir);
+    }
+}
+
+/**
+ * @brief Giai me cung nap san trong maze.c:
+ *        - Giai doan 1: Chay tu (0,0) den vung dich (7,7)-(8,8).
+ *        - Giai doan 2: Flood Fill chieu ve va chay tu vung dich ve lai (0,0).
+ *        Ca hai giai doan deu di LIEN MACH (gop cac o thang lien tiep).
+ */
+static void Main_Run_Preset_Maze_Solver(void)
+{
+    Main_Countdown_3s();
+
+    IR_Enable();
+    sensor.Active = true;
+
+    Odometry_Reset();
+    target_heading_rad = 0.0f;
+
+    /* Nap ban do PRESET_ASCII_MAP trong maze.c va tinh Flood Fill ve vung dich */
+    Maze_Load_Preset_ASCII();
+
+    /* ------------------------------------------------------------------------
+     * GIAI DOAN 1: DI TU (0,0) TOI VUNG DICH (7,7)-(8,8)
+     * ------------------------------------------------------------------------ */
+    while (!Maze_Is_At_Goal())
+    {
+#if (ALLOW_IR_UPDATE_NEW_WALLS == 1)
+        Maze_Update_Walls();
+        Maze_Flood_Fill(MAZE_GOAL_MIN, MAZE_GOAL_MIN,
+                        MAZE_GOAL_MAX, MAZE_GOAL_MAX);
+#endif
+
+        if (maze_dist[robot_x][robot_y] == DIST_INF)
+        {
+            Motor_Short_Brake();
+            return;
+        }
+
+        Direction_t next_dir = Maze_Get_Best_Direction();
+
+        if ((uint8_t)next_dir >= 4U ||
+            (maze_walls[robot_x][robot_y] & wall_bit[(uint8_t)next_dir]) != 0U)
+        {
+            Motor_Short_Brake();
+            return;
+        }
+
+        Main_Move_Continuous(next_dir, false);
+        Motion_Delay_MS(30U);
+    }
+
+    Motor_Short_Brake();
+    Main_Goal_Celebration();
+    Motion_Delay_MS(200U);
+
+    /* ------------------------------------------------------------------------
+     * GIAI DOAN 2: FLOOD FILL CHIEU VE & DI QUAY VE O XUAT PHAT (0,0)
+     * ------------------------------------------------------------------------ */
+    Maze_Flood_Fill(0U, 0U, 0U, 0U);
+
+    while (robot_x != 0U || robot_y != 0U)
+    {
+#if (ALLOW_IR_UPDATE_NEW_WALLS == 1)
+        Maze_Update_Walls();
+        Maze_Flood_Fill(0U, 0U, 0U, 0U);
+#endif
+
+        if (maze_dist[robot_x][robot_y] == DIST_INF)
+        {
+            Motor_Short_Brake();
+            break;
+        }
+
+        Direction_t next_dir = Maze_Get_Best_Direction();
+
+        if ((uint8_t)next_dir >= 4U ||
+            (maze_walls[robot_x][robot_y] & wall_bit[(uint8_t)next_dir]) != 0U)
+        {
+            Motor_Short_Brake();
+            break;
+        }
+
+        Main_Move_Continuous(next_dir, true);
+        Motion_Delay_MS(30U);
+    }
+
+    /* ------------------------------------------------------------------------
+     * GIAI DOAN 3: XOAY MUI VE HUONG BAC TAI (0,0)
+     * ------------------------------------------------------------------------ */
+    Motor_Short_Brake();
+    if (robot_dir != DIR_NORTH)
+    {
+        Main_Turn_To_Heading(DIR_NORTH);
+    }
+
+    Odometry_Reset();
+    target_heading_rad = 0.0f;
+
+    Maze_Flood_Fill(MAZE_GOAL_MIN, MAZE_GOAL_MIN,
+                    MAZE_GOAL_MAX, MAZE_GOAL_MAX);
+    Main_Goal_Celebration();
+}
+
+/* ============================================================================
+ * MODE 2: DOC ENCODER
+ *   Tha troi 2 banh -> keo / day xe bang tay. Xem:
+ *     - Live Expressions: view_enc_l, view_enc_r, view_dist_mm, view_angle_deg
+ *     - HC-05: t_ms,enc_l,enc_r,angle_deg (tu dong bat luong gui)
+ *     - 4 LED: so o 180mm da di (nhi phan, 0-15). LED nhay len dung luc di du 1 o => he so xung/mm dung.
+ *   Bam ngan nut / gui 'Z' : ve 0 (de do lai)      Bam giu nut / gui 'X' : thoat
+ *   Meo hieu chuan: ve 0, keo xe di dung 180mm, doc view_enc_l/r => CELL_PULSES (hoac MOTION_PULSES_PER_MM).
+ * ============================================================================ */
+static void Main_Mode_Encoder(void)
+{
+    Odometry_Reset();
+    target_heading_rad = 0.0f;
+
+    Motion_Set_Coast(1U);
+    BT_Stream_Enable(1U);
+
+    bool run = true;
+    while (run)
+    {
+        /* Dung gia tri da cap nhat boi ISR 5ms (doc 32-bit, nguyen tu tren Cortex-M4) */
+        view_enc_l     = odo_enc_l;
+        view_enc_r     = odo_enc_r;
+        view_dist_mm   = debug_traveled_mm;
+        view_angle_deg = robot_pose.theta * RAD_TO_DEG_F;
+
+        uint32_t cells = (uint32_t)(view_dist_mm / (float)CELL_SIZE_MM);
+        UI_Show_Binary((uint8_t)(cells & 0x0FU));
+
+        ButtonEvent_t ev = UI_Read_Button();
+        char          c  = BT_Get_Command();
+
+        if ((ev == BTN_EVENT_SHORT_CLICK) || (c == 'Z') || (c == 'z'))
+        {
+            Odometry_Reset();
+            target_heading_rad = 0.0f;
+        }
+        else if ((ev == BTN_EVENT_LONG_PRESS) || (c == 'X') || (c == 'x'))
+        {
+            run = false;
+        }
+
+        Motion_Delay_MS(20U);
+    }
+
+    BT_Stream_Enable(0U);
+    Motion_Set_Coast(0U);
+    Motor_Short_Brake();
+    UI_All_LEDs_Off();
+}
+
+/* ============================================================================
+ * MODE 3: TU RE 90 DO
+ *   Dem 3s -> re TRAI x TURN_TEST_REPEAT -> re PHAI x TURN_TEST_REPEAT (moi lan nghi TURN_TEST_PAUSE_MS).
+ *   Sau moi lan re do sai so goc so voi huong dich (turn_test_err_max_deg) va dem lan het timeout.
+ *   Luong encoder + goc duoc gui qua HC-05 trong luc re (xem goc co on dinh khong).
+ *   Ket qua: nhay LED1 3 lan = tat ca on dinh; nguoc lai LED hien SO LAN timeout (nhi phan) trong 2s.
+ * ============================================================================ */
+static void Main_Mode_Turn90(void)
+{
+    Main_Countdown_3s();
+
+    turn_test_count       = 0U;
+    turn_test_timeouts    = 0U;
+    turn_test_err_max_deg = 0.0f;
+
+    Odometry_Reset();
+    target_heading_rad = 0.0f;
+
+#if (TURN_TEST_USE_WALL_ALIGN == 0)
+    sensor.Active = false;               /* khong co cam bien phia truoc/sau: re thuan gyro, khong lui can chinh */
+#endif
+    BT_Stream_Enable(1U);
+
+    for (uint8_t side = 0U; side < 2U; side++)
+    {
+        for (uint8_t i = 0U; i < TURN_TEST_REPEAT; i++)
+        {
+            if (side == 0U)
+            {
+                Turn_Left_90();
+            }
+            else
+            {
+                Turn_Right_90();
+            }
+
+            float err_deg = fabsf(MPU_Wrap_To_Pi(target_heading_rad - robot_pose.theta)) * RAD_TO_DEG_F;
+
+            turn_test_count++;
+            if (debug_turn_timeout != 0U)
+            {
+                turn_test_timeouts++;
+            }
+            if (err_deg > turn_test_err_max_deg)
+            {
+                turn_test_err_max_deg = err_deg;
+            }
+
+            Motion_Delay_MS(TURN_TEST_PAUSE_MS);
+        }
+    }
+
+    BT_Stream_Enable(0U);
+    sensor.Active = true;
+    Motor_Short_Brake();
+
+    Odometry_Reset();
+    target_heading_rad = 0.0f;
+
+    if (turn_test_timeouts == 0U)
+    {
+        UI_Blink_LED1(3U, 150U);
+    }
+    else
+    {
+        UI_Show_Binary(turn_test_timeouts);
+        Motion_Delay_MS(2000U);
+    }
+    UI_All_LEDs_Off();
+}
+
+/* ================= DIEU PHOI MODE ================= */
+static void Main_Run_Mode(AppMode_t mode)
+{
+    UI_All_LEDs_On();
+    Motion_Delay_MS(200U);
+    UI_All_LEDs_Off();
+
+    switch (mode)
+    {
+    case APP_MODE_MAZE:
+        Main_Run_Preset_Maze_Solver();
+        break;
+    case APP_MODE_ENCODER:
+        Main_Mode_Encoder();
+        break;
+    case APP_MODE_TURN90:
+        Main_Mode_Turn90();
+        break;
+    default:
+        break;
+    }
+
+    Motion_Delay_MS(500U);               /* de tay / nut tha ra, tranh kich hoat lai ngay */
+}
+
+int main(void)
+{
+    UI_Init();
+    Motor_Init();
+    MPU_Init();
+    IR_Init();
+    Motion_Init();
+    BT_Init(9600U);                      /* HC-05: PA9 (TX) / PA10 (RX), doi baud neu da cai AT+UART */
+
+    /* 1. Dat xe dung yen de hieu chuan diem 0 cua Gyro MPU6500 */
+    Main_Set_4LEDs(1U, 0U, 0U, 1U);
+    MPU_Calibrate_Zero();
+
+    /* 2. Nap san ban do trong maze.c ngay khi khoi dong de xem truoc tren Live Expressions */
+    Maze_Load_Preset_ASCII();
+
+    /* 3. Bat IR de che tay kich hoat; LED hien mode dang chon */
+    IR_Enable();
+    sensor.Active = true;
+
+    AppMode_t mode = APP_MODE_DEFAULT;
+    UI_Show_Mode((uint8_t)mode);
+
+    while (1)
+    {
+        bool start = false;
+
+        /* Nut: bam ngan = doi mode, bam giu = chay mode */
+        ButtonEvent_t ev = UI_Read_Button();
+        if (ev == BTN_EVENT_SHORT_CLICK)
+        {
+            mode = (mode >= APP_MODE_LAST) ? APP_MODE_FIRST : (AppMode_t)((uint8_t)mode + 1U);
+            UI_Show_Mode((uint8_t)mode);
+        }
+        else if (ev == BTN_EVENT_LONG_PRESS)
+        {
+            start = true;
+        }
+
+        /* Che tay truoc IR trai: chay mode dang chon */
+        if (Main_Wait_Hand_Trigger())
+        {
+            start = true;
+        }
+
+        /* HC-05: chon va chay ngay */
+        switch (BT_Get_Command())
+        {
+        case 'R': case 'r': mode = APP_MODE_MAZE;    start = true; break;
+        case 'E': case 'e': mode = APP_MODE_ENCODER; start = true; break;
+        case 'T': case 't': mode = APP_MODE_TURN90;  start = true; break;
+        default: break;
+        }
+
+        if (start)
+        {
+            Main_Run_Mode(mode);
+            UI_Show_Mode((uint8_t)mode);
+        }
+
+        Motion_Delay_MS(50U);
+    }
+}

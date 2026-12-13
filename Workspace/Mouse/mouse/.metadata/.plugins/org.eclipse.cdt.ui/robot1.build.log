@@ -1,0 +1,11 @@
+17:12:08 **** Build of configuration Debug for project robot1 ****
+make -j12 all 
+arm-none-eabi-gcc -o "robot1.elf" @"objects.list"   -mcpu=cortex-m4 -T"C:\Users\0865435058\STM32CubeIDE\workspace_1.19.0\robot1\STM32F401RETX_FLASH.ld" --specs=nosys.specs -Wl,-Map="robot1.map" -Wl,--gc-sections -static --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
+C:/ST/STM32CubeIDE_1.19.0/STM32CubeIDE/plugins/com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.13.3.rel1.win32_1.0.0.202411081344/tools/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/bin/ld.exe: ./Core/Startup/startup_stm32f401retx.o: in function `Reset_Handler':
+C:/Users/0865435058/STM32CubeIDE/workspace_1.19.0/robot1/Debug/../Core/Startup/startup_stm32f401retx.s:100:(.text.Reset_Handler+0x32): undefined reference to `main'
+collect2.exe: error: ld returned 1 exit status
+make: *** [makefile:64: robot1.elf] Error 1
+"make -j12 all" terminated with exit code 2. Build might be incomplete.
+
+17:12:11 Build Failed. 2 errors, 0 warnings. (took 2s.88ms)
+

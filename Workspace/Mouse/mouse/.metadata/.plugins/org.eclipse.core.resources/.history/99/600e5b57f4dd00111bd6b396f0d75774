@@ -1,0 +1,609 @@
+/**
+ * @file    main.c
+ * @brief   Chuong trinh giai me cung TU DO BAN DO (Search Run) & CHAY NHANH (Speed Run)
+ *          su dung driver bt_hc05.c (Ring-buffer ISR, khong dung printf).
+ */
+
+#include "stm32f4xx.h"
+#include "system_ui.h"
+#include "motor.h"
+#include "encoder.h"
+#include "mpu6500.h"
+#include "ir_sensor.h"
+#include "motion.h"
+#include "maze.h"
+#include "bt_hc05.h"
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* ================= CAU HINH TOC DO SEARCH RUN & SPEED RUN ================= */
+#define SEARCH_V_TARGET                 780.0f
+#define SEARCH_V_MAX                    1599.0f
+#define SEARCH_TURN_SPEED               420.0f
+
+#define SPEEDRUN_V_TARGET               1350.0f
+#define SPEEDRUN_V_MAX                  1599.0f
+#define SPEEDRUN_TURN_SPEED             460.0f
+
+#define MAX_RUN_CELLS                   15U
+#define HAND_TRIGGER_LEFT_THRESHOLD     75
+
+static const uint8_t wall_bit[4] = { WALL_NORTH, WALL_EAST, WALL_SOUTH, WALL_WEST };
+static const int8_t  dir_dx[4]   = { 0,  1,  0, -1 };
+static const int8_t  dir_dy[4]   = { 1,  0, -1,  0 };
+
+volatile uint8_t debug_run_cells  = 0U;
+volatile bool    is_maze_explored = false;
+
+static uint8_t   saved_walls[MAZE_SIZE][MAZE_SIZE];
+
+/* ============================================================================
+ * 1. CAC HAM GIAO TIEP BLUETOOTH QUA DRIVER BT_HC05
+ * ============================================================================ */
+
+/**
+ * @brief Gui trang thai o hien tai + cam bien IR qua ring buffer cua bt_hc05.c
+ */
+static void Main_BT_Send_Step(void)
+{
+    int32_t norm_l_x10 = (int32_t)(sensor.norm_l * 10.0f);
+    int32_t norm_r_x10 = (int32_t)(sensor.norm_r * 10.0f);
+
+    (void)BT_Send_Maze_Step(robot_x,
+                            robot_y,
+                            (uint8_t)robot_dir,
+                            maze_walls[robot_x][robot_y],
+                            norm_l_x10,
+                            norm_r_x10);
+}
+
+/**
+ * @brief Dong bo toan bo ban do 16x16 ve may tinh (cho ring buffer 256B kip bom ra)
+ */
+static void Main_BT_Sync_Full_Map(void)
+{
+    for (uint8_t x = 0U; x < MAZE_SIZE; x++)
+    {
+        for (uint8_t y = 0U; y < MAZE_SIZE; y++)
+        {
+            if (maze_walls[x][y] != 0U)
+            {
+                while (BT_Send_Maze_Cell(x, y, maze_walls[x][y]) == 0U)
+                {
+                    __WFI();
+                }
+            }
+        }
+    }
+    while (BT_Send_Maze_Step(robot_x, robot_y, (uint8_t)robot_dir,
+                             maze_walls[robot_x][robot_y],
+                             (int32_t)(sensor.norm_l * 10.0f),
+                             (int32_t)(sensor.norm_r * 10.0f)) == 0U)
+    {
+        __WFI();
+    }
+}
+
+/**
+ * @brief Doc lenh tu hang doi bt_rx_q cua bt_hc05.c:
+ *        - 'S' / 's': Kich hoat xe chay ngay tu xa
+ *        - 'R' / 'r': Xoa trang ban do de chay Search Run lai tu dau
+ *        - 'D' / 'd': Dong bo toan bo ban do ve Python GUI
+ *        (Cac lenh '1', '0', '?' da duoc ISR cua bt_hc05.c xu ly truc tiep)
+ */
+static bool Main_Check_BT_Command(void)
+{
+    char cmd = BT_Get_Command();
+    while (cmd != 0)
+    {
+        if (cmd == 'S' || cmd == 's')
+        {
+            return true;
+        }
+        else if (cmd == 'R' || cmd == 'r')
+        {
+            is_maze_explored = false;
+            Maze_Init();
+            Maze_Flood_Fill(MAZE_GOAL_MIN, MAZE_GOAL_MIN,
+                            MAZE_GOAL_MAX, MAZE_GOAL_MAX);
+            Main_BT_Sync_Full_Map();
+        }
+        else if (cmd == 'D' || cmd == 'd')
+        {
+            Main_BT_Sync_Full_Map();
+        }
+        cmd = BT_Get_Command();
+    }
+    return false;
+}
+
+/* ============================================================================
+ * 2. CAC HAM HIEN THI LED & KICH HOAT BANG TAY / BLUETOOTH
+ * ============================================================================ */
+static void Main_Set_4LEDs(uint8_t l1, uint8_t l2, uint8_t l3, uint8_t l4)
+{
+    if (l1) GPIOB->BSRR = (1U << 2U); else GPIOB->BSRR = (1U << (2U + 16U));
+    if (l2) GPIOB->BSRR = (1U << 1U); else GPIOB->BSRR = (1U << (1U + 16U));
+    if (l3) GPIOB->BSRR = (1U << 0U); else GPIOB->BSRR = (1U << (0U + 16U));
+    if (l4) GPIOA->BSRR = (1U << 7U); else GPIOA->BSRR = (1U << (7U + 16U));
+}
+
+static void Main_Show_IR_Wall_LEDs(void)
+{
+    Main_Set_4LEDs(sensor.SeeLeftWall  ? 1U : 0U,
+                   sensor.SeeFrontWall ? 1U : 0U,
+                   sensor.SeeFrontWall ? 1U : 0U,
+                   sensor.SeeRightWall ? 1U : 0U);
+}
+
+static void Main_Countdown_3s(void)
+{
+    for (uint8_t i = 0U; i < 3U; i++)
+    {
+        UI_All_LEDs_On();
+        Motion_Delay_MS(150U);
+        UI_All_LEDs_Off();
+        Motion_Delay_MS(150U);
+    }
+    Motion_Delay_MS(300U);
+}
+
+static void Main_Goal_Celebration(void)
+{
+    for (uint8_t i = 0U; i < 8U; i++)
+    {
+        Main_Set_4LEDs(1U, 0U, 0U, 0U); Motion_Delay_MS(50U);
+        Main_Set_4LEDs(0U, 1U, 0U, 0U); Motion_Delay_MS(50U);
+        Main_Set_4LEDs(0U, 0U, 1U, 0U); Motion_Delay_MS(50U);
+        Main_Set_4LEDs(0U, 0U, 0U, 1U); Motion_Delay_MS(50U);
+    }
+    UI_All_LEDs_On();
+}
+
+static bool Main_Wait_Trigger(void)
+{
+    static uint8_t hold_cnt = 0U;
+
+    if (Main_Check_BT_Command())
+    {
+        hold_cnt = 0U;
+        return true;
+    }
+
+    IR_Update();
+    if ((sensor.lss_val >= HAND_TRIGGER_LEFT_THRESHOLD) || Sensors_OccludedLeft())
+    {
+        hold_cnt++;
+        if (hold_cnt >= 3U)
+        {
+            hold_cnt = 0U;
+            return true;
+        }
+    }
+    else
+    {
+        hold_cnt = 0U;
+    }
+
+    return false;
+}
+
+static void Main_Turn_To_Heading(Direction_t target_dir)
+{
+    int8_t turn_diff = (int8_t)target_dir - (int8_t)robot_dir;
+
+    if (turn_diff == 1 || turn_diff == -3)
+    {
+        Turn_Right_90();
+        Motion_Delay_MS(40U);
+    }
+    else if (turn_diff == -1 || turn_diff == 3)
+    {
+        Turn_Left_90();
+        Motion_Delay_MS(40U);
+    }
+    else if (turn_diff == 2 || turn_diff == -2)
+    {
+        Turn_Around_180();
+        Motion_Delay_MS(40U);
+    }
+
+    robot_dir = target_dir;
+}
+
+static bool Main_At_Target(bool to_start)
+{
+    if (to_start)
+    {
+        return (robot_x == 0U) && (robot_y == 0U);
+    }
+    return Maze_Is_At_Goal();
+}
+
+/* ============================================================================
+ * 3. QUY HOACH GOP O THANG LIEN MACH
+ * ============================================================================ */
+static uint8_t Main_Plan_Straight_Cells(Direction_t first_dir, bool to_start)
+{
+    const uint8_t     save_x   = robot_x;
+    const uint8_t     save_y   = robot_y;
+    const Direction_t save_dir = robot_dir;
+
+    const Direction_t dir   = first_dir;
+    uint8_t           cells = 0U;
+
+    while (cells < MAX_RUN_CELLS)
+    {
+        if ((maze_walls[robot_x][robot_y] & wall_bit[(uint8_t)dir]) != 0U)
+        {
+            break;
+        }
+
+        int16_t nx = (int16_t)robot_x + (int16_t)dir_dx[(uint8_t)dir];
+        int16_t ny = (int16_t)robot_y + (int16_t)dir_dy[(uint8_t)dir];
+
+        if ((nx < 0) || (ny < 0) || (nx >= (int16_t)MAZE_SIZE) || (ny >= (int16_t)MAZE_SIZE))
+        {
+            break;
+        }
+
+        if (maze_dist[nx][ny] >= maze_dist[robot_x][robot_y])
+        {
+            break;
+        }
+
+        if ((cells >= 1U) && ((maze_walls[nx][ny] & CELL_VISITED) == 0U))
+        {
+            break;
+        }
+
+        robot_x   = (uint8_t)nx;
+        robot_y   = (uint8_t)ny;
+        robot_dir = dir;
+        cells++;
+
+        if ((maze_walls[robot_x][robot_y] & CELL_VISITED) == 0U)
+        {
+            break;
+        }
+
+        if (Main_At_Target(to_start))
+        {
+            break;
+        }
+
+        Direction_t next_dir = Maze_Get_Best_Direction();
+        if (((uint8_t)next_dir >= 4U) || (next_dir != dir))
+        {
+            break;
+        }
+    }
+
+    robot_x   = save_x;
+    robot_y   = save_y;
+    robot_dir = save_dir;
+
+    return cells;
+}
+
+static void Main_Run_Straight(Direction_t dir, uint8_t cells)
+{
+    Main_Turn_To_Heading(dir);
+    Move_Forward_Cells(cells);
+
+    for (uint8_t i = 0U; i < cells; i++)
+    {
+        robot_x = (uint8_t)((int16_t)robot_x + (int16_t)dir_dx[(uint8_t)dir]);
+        robot_y = (uint8_t)((int16_t)robot_y + (int16_t)dir_dy[(uint8_t)dir]);
+        Main_BT_Send_Step();
+    }
+    Maze_Render_Debug_Map();
+}
+
+static void Main_Move_Smart(Direction_t next_dir, bool to_start)
+{
+    uint8_t cells = Main_Plan_Straight_Cells(next_dir, to_start);
+    debug_run_cells = cells;
+
+    if (cells >= 2U)
+    {
+        Main_Run_Straight(next_dir, cells);
+    }
+    else
+    {
+        Maze_Execute_Move(next_dir);
+        Main_BT_Send_Step();
+    }
+}
+
+/* ============================================================================
+ * 4. CHE DO 1: TU DO BAN DO TU DAU (AUTONOMOUS SEARCH RUN)
+ * ============================================================================ */
+static void Main_Run_Autonomous_Search(void)
+{
+    Main_Countdown_3s();
+
+    IR_Enable();
+    sensor.Active = true;
+    Motion_Set_Speed_Profile(SEARCH_V_TARGET, SEARCH_V_MAX, SEARCH_TURN_SPEED);
+
+    Odometry_Reset();
+    target_heading_rad = 0.0f;
+
+    Maze_Init();
+    Maze_Flood_Fill(MAZE_GOAL_MIN, MAZE_GOAL_MIN,
+                    MAZE_GOAL_MAX, MAZE_GOAL_MAX);
+    Main_BT_Send_Step();
+
+    /* GIAI DOAN 1: TU DO TU (0,0) TOI VUNG DICH (7,7)-(8,8) */
+    while (!Maze_Is_At_Goal())
+    {
+        IR_Update();
+        Main_Show_IR_Wall_LEDs();
+        Maze_Update_Walls();
+        Main_BT_Send_Step();
+
+        Maze_Flood_Fill(MAZE_GOAL_MIN, MAZE_GOAL_MIN,
+                        MAZE_GOAL_MAX, MAZE_GOAL_MAX);
+
+        if (maze_dist[robot_x][robot_y] == DIST_INF)
+        {
+            Motor_Short_Brake();
+            return;
+        }
+
+        Direction_t next_dir = Maze_Get_Best_Direction();
+
+        if ((uint8_t)next_dir >= 4U ||
+            (maze_walls[robot_x][robot_y] & wall_bit[(uint8_t)next_dir]) != 0U)
+        {
+            Motor_Short_Brake();
+            return;
+        }
+
+        Main_Move_Smart(next_dir, false);
+        Motion_Delay_MS(25U);
+    }
+
+    IR_Update();
+    Main_Show_IR_Wall_LEDs();
+    Maze_Update_Walls();
+    Main_BT_Send_Step();
+
+    Motor_Short_Brake();
+    Main_Goal_Celebration();
+    Motion_Delay_MS(200U);
+
+    /* GIAI DOAN 2: TU DO QUAY VE O XUAT PHAT (0,0) */
+    Maze_Flood_Fill(0U, 0U, 0U, 0U);
+
+    while (robot_x != 0U || robot_y != 0U)
+    {
+        IR_Update();
+        Main_Show_IR_Wall_LEDs();
+        Maze_Update_Walls();
+        Main_BT_Send_Step();
+
+        Maze_Flood_Fill(0U, 0U, 0U, 0U);
+
+        if (maze_dist[robot_x][robot_y] == DIST_INF)
+        {
+            Motor_Short_Brake();
+            break;
+        }
+
+        Direction_t next_dir = Maze_Get_Best_Direction();
+
+        if ((uint8_t)next_dir >= 4U ||
+            (maze_walls[robot_x][robot_y] & wall_bit[(uint8_t)next_dir]) != 0U)
+        {
+            Motor_Short_Brake();
+            break;
+        }
+
+        Main_Move_Smart(next_dir, true);
+        Motion_Delay_MS(25U);
+    }
+
+    /* GIAI DOAN 3: VE TOI (0,0) -> XOAY MUI VE HUONG BAC & SAO LUU BAN DO */
+    Motor_Short_Brake();
+    if (robot_dir != DIR_NORTH)
+    {
+        Main_Turn_To_Heading(DIR_NORTH);
+    }
+
+    Odometry_Reset();
+    target_heading_rad = 0.0f;
+
+    for (uint8_t x = 0U; x < MAZE_SIZE; x++)
+    {
+        for (uint8_t y = 0U; y < MAZE_SIZE; y++)
+        {
+            saved_walls[x][y] = maze_walls[x][y];
+        }
+    }
+
+    is_maze_explored = true;
+
+    Maze_Flood_Fill(MAZE_GOAL_MIN, MAZE_GOAL_MIN,
+                    MAZE_GOAL_MAX, MAZE_GOAL_MAX);
+    Main_BT_Send_Step();
+    Main_Goal_Celebration();
+}
+
+/* ============================================================================
+ * 5. CHE DO 2: CHAY NHANH GOP O TREN BAN DO DA DO (CONTINUOUS SPEED RUN)
+ * ============================================================================ */
+static void Main_Prepare_Closed_Map_For_SpeedRun(void)
+{
+    for (uint8_t x = 0U; x < MAZE_SIZE; x++)
+    {
+        for (uint8_t y = 0U; y < MAZE_SIZE; y++)
+        {
+            maze_walls[x][y] = saved_walls[x][y];
+        }
+    }
+
+    for (uint8_t x = 0U; x < MAZE_SIZE; x++)
+    {
+        for (uint8_t y = 0U; y < MAZE_SIZE; y++)
+        {
+            if (((maze_walls[x][y] & CELL_VISITED) == 0U) && !Maze_Is_Goal(x, y))
+            {
+                maze_walls[x][y] |= (WALL_NORTH | WALL_EAST | WALL_SOUTH | WALL_WEST);
+
+                if (y + 1U < MAZE_SIZE) maze_walls[x][y + 1U] |= WALL_SOUTH;
+                if (x + 1U < MAZE_SIZE) maze_walls[x + 1U][y] |= WALL_WEST;
+                if (y > 0U)             maze_walls[x][y - 1U] |= WALL_NORTH;
+                if (x > 0U)             maze_walls[x - 1U][y] |= WALL_EAST;
+            }
+        }
+    }
+}
+
+static void Main_Run_Continuous_SpeedRun(void)
+{
+    Main_Countdown_3s();
+
+    IR_Enable();
+    sensor.Active = true;
+    Motion_Set_Speed_Profile(SPEEDRUN_V_TARGET, SPEEDRUN_V_MAX, SPEEDRUN_TURN_SPEED);
+
+    Odometry_Reset();
+    target_heading_rad = 0.0f;
+    robot_x            = 0U;
+    robot_y            = 0U;
+    robot_dir          = DIR_NORTH;
+
+    Main_Prepare_Closed_Map_For_SpeedRun();
+    Maze_Flood_Fill(MAZE_GOAL_MIN, MAZE_GOAL_MIN,
+                    MAZE_GOAL_MAX, MAZE_GOAL_MAX);
+    Main_BT_Send_Step();
+
+    if (maze_dist[0][0] == DIST_INF)
+    {
+        for (uint8_t x = 0U; x < MAZE_SIZE; x++)
+        {
+            for (uint8_t y = 0U; y < MAZE_SIZE; y++)
+            {
+                maze_walls[x][y] = saved_walls[x][y];
+            }
+        }
+        Maze_Flood_Fill(MAZE_GOAL_MIN, MAZE_GOAL_MIN,
+                        MAZE_GOAL_MAX, MAZE_GOAL_MAX);
+    }
+
+    while (!Maze_Is_At_Goal())
+    {
+        if (maze_dist[robot_x][robot_y] == DIST_INF)
+        {
+            Motor_Short_Brake();
+            return;
+        }
+
+        Direction_t next_dir = Maze_Get_Best_Direction();
+
+        if ((uint8_t)next_dir >= 4U ||
+            (maze_walls[robot_x][robot_y] & wall_bit[(uint8_t)next_dir]) != 0U)
+        {
+            Motor_Short_Brake();
+            return;
+        }
+
+        Main_Move_Smart(next_dir, false);
+        Motion_Delay_MS(25U);
+    }
+
+    Motor_Short_Brake();
+    Main_Goal_Celebration();
+    Motion_Delay_MS(200U);
+
+    Maze_Flood_Fill(0U, 0U, 0U, 0U);
+
+    while (robot_x != 0U || robot_y != 0U)
+    {
+        if (maze_dist[robot_x][robot_y] == DIST_INF)
+        {
+            Motor_Short_Brake();
+            break;
+        }
+
+        Direction_t next_dir = Maze_Get_Best_Direction();
+
+        if ((uint8_t)next_dir >= 4U ||
+            (maze_walls[robot_x][robot_y] & wall_bit[(uint8_t)next_dir]) != 0U)
+        {
+            Motor_Short_Brake();
+            break;
+        }
+
+        Main_Move_Smart(next_dir, true);
+        Motion_Delay_MS(25U);
+    }
+
+    Motor_Short_Brake();
+    if (robot_dir != DIR_NORTH)
+    {
+        Main_Turn_To_Heading(DIR_NORTH);
+    }
+
+    Odometry_Reset();
+    target_heading_rad = 0.0f;
+
+    Maze_Flood_Fill(MAZE_GOAL_MIN, MAZE_GOAL_MIN,
+                    MAZE_GOAL_MAX, MAZE_GOAL_MAX);
+    Main_BT_Send_Step();
+    Main_Goal_Celebration();
+}
+
+/* ============================================================================
+ * CHUONG TRINH CHINH (MAIN)
+ * ============================================================================ */
+int main(void)
+{
+    UI_Init();
+    Motor_Init();
+    MPU_Init();
+    IR_Init();
+    Motion_Init();
+    BT_Init(BT_BAUDRATE_DEFAULT);
+
+    /* 1. Dat xe dung yen de hieu chuan diem 0 cua Gyro MPU6500 */
+    Main_Set_4LEDs(1U, 0U, 0U, 1U);
+    MPU_Calibrate_Zero();
+
+    /* 2. Khoi tao ban do trang san sang cho luot Tu Do Map */
+    Maze_Init();
+    Maze_Flood_Fill(MAZE_GOAL_MIN, MAZE_GOAL_MIN,
+                    MAZE_GOAL_MAX, MAZE_GOAL_MAX);
+    Main_BT_Sync_Full_Map();
+
+    /* 3. Sang 2 LED giua bao hieu san sang cho tay che cam bien IR hoac lenh 'S' tu Bluetooth */
+    Main_Set_4LEDs(0U, 1U, 1U, 0U);
+    IR_Enable();
+    sensor.Active = true;
+
+    while (1)
+    {
+        if (Main_Wait_Trigger())
+        {
+            UI_All_LEDs_On();
+            Motion_Delay_MS(200U);
+
+            if (!is_maze_explored)
+            {
+                Main_Run_Autonomous_Search();
+            }
+            else
+            {
+                Main_Run_Continuous_SpeedRun();
+            }
+
+            Motion_Reset_Speed_Profile();
+            Main_Set_4LEDs(0U, 1U, 1U, 0U);
+        }
+
+        Motion_Delay_MS(50U);
+    }
+}

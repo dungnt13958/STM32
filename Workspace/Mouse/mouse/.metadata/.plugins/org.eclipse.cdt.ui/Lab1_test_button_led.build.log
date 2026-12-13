@@ -1,0 +1,10 @@
+17:12:07 **** Build of configuration Debug for project Lab1_test_button_led ****
+make -j12 all 
+arm-none-eabi-size  Lab1_test_button_led.elf 
+   text	   data	    bss	    dec	    hex	filename
+   1036	      4	   1572	   2612	    a34	Lab1_test_button_led.elf
+Finished building: default.size.stdout
+ 
+
+17:12:08 Build Finished. 0 errors, 0 warnings. (took 297ms)
+

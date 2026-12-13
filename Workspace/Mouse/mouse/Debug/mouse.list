@@ -1,0 +1,4401 @@
+
+mouse.elf:     file format elf32-littlearm
+
+Sections:
+Idx Name          Size      VMA       LMA       File off  Algn
+  0 .isr_vector   00000198  08000000  08000000  00001000  2**0
+                  CONTENTS, ALLOC, LOAD, READONLY, DATA
+  1 .text         00002420  08000198  08000198  00001198  2**2
+                  CONTENTS, ALLOC, LOAD, READONLY, CODE
+  2 .rodata       000003d0  080025b8  080025b8  000035b8  2**2
+                  CONTENTS, ALLOC, LOAD, READONLY, DATA
+  3 .ARM.extab    00000000  08002988  08002988  00004054  2**0
+                  CONTENTS, READONLY
+  4 .ARM          00000000  08002988  08002988  00004054  2**0
+                  CONTENTS, READONLY
+  5 .preinit_array 00000000  08002988  08002988  00004054  2**0
+                  CONTENTS, ALLOC, LOAD, DATA
+  6 .init_array   00000004  08002988  08002988  00003988  2**2
+                  CONTENTS, ALLOC, LOAD, READONLY, DATA
+  7 .fini_array   00000004  0800298c  0800298c  0000398c  2**2
+                  CONTENTS, ALLOC, LOAD, READONLY, DATA
+  8 .data         00000054  20000000  08002990  00004000  2**2
+                  CONTENTS, ALLOC, LOAD, DATA
+  9 .bss          00000240  20000054  080029e4  00004054  2**2
+                  ALLOC
+ 10 ._user_heap_stack 00000604  20000294  080029e4  00004294  2**0
+                  ALLOC
+ 11 .ARM.attributes 00000030  00000000  00000000  00004054  2**0
+                  CONTENTS, READONLY
+ 12 .debug_info   00003e41  00000000  00000000  00004084  2**0
+                  CONTENTS, READONLY, DEBUGGING, OCTETS
+ 13 .debug_abbrev 000012be  00000000  00000000  00007ec5  2**0
+                  CONTENTS, READONLY, DEBUGGING, OCTETS
+ 14 .debug_aranges 000004b8  00000000  00000000  00009188  2**3
+                  CONTENTS, READONLY, DEBUGGING, OCTETS
+ 15 .debug_rnglists 00000382  00000000  00000000  00009640  2**0
+                  CONTENTS, READONLY, DEBUGGING, OCTETS
+ 16 .debug_macro  0000f763  00000000  00000000  000099c2  2**0
+                  CONTENTS, READONLY, DEBUGGING, OCTETS
+ 17 .debug_line   00005a4c  00000000  00000000  00019125  2**0
+                  CONTENTS, READONLY, DEBUGGING, OCTETS
+ 18 .debug_str    00083c84  00000000  00000000  0001eb71  2**0
+                  CONTENTS, READONLY, DEBUGGING, OCTETS
+ 19 .comment      00000043  00000000  00000000  000a27f5  2**0
+                  CONTENTS, READONLY
+ 20 .debug_frame  00001368  00000000  00000000  000a2838  2**2
+                  CONTENTS, READONLY, DEBUGGING, OCTETS
+ 21 .debug_line_str 00000066  00000000  00000000  000a3ba0  2**0
+                  CONTENTS, READONLY, DEBUGGING, OCTETS
+
+Disassembly of section .text:
+
+08000198 <__do_global_dtors_aux>:
+ 8000198:	b510      	push	{r4, lr}
+ 800019a:	4c05      	ldr	r4, [pc, #20]	@ (80001b0 <__do_global_dtors_aux+0x18>)
+ 800019c:	7823      	ldrb	r3, [r4, #0]
+ 800019e:	b933      	cbnz	r3, 80001ae <__do_global_dtors_aux+0x16>
+ 80001a0:	4b04      	ldr	r3, [pc, #16]	@ (80001b4 <__do_global_dtors_aux+0x1c>)
+ 80001a2:	b113      	cbz	r3, 80001aa <__do_global_dtors_aux+0x12>
+ 80001a4:	4804      	ldr	r0, [pc, #16]	@ (80001b8 <__do_global_dtors_aux+0x20>)
+ 80001a6:	f3af 8000 	nop.w
+ 80001aa:	2301      	movs	r3, #1
+ 80001ac:	7023      	strb	r3, [r4, #0]
+ 80001ae:	bd10      	pop	{r4, pc}
+ 80001b0:	20000054 	.word	0x20000054
+ 80001b4:	00000000 	.word	0x00000000
+ 80001b8:	080025a0 	.word	0x080025a0
+
+080001bc <frame_dummy>:
+ 80001bc:	b508      	push	{r3, lr}
+ 80001be:	4b03      	ldr	r3, [pc, #12]	@ (80001cc <frame_dummy+0x10>)
+ 80001c0:	b11b      	cbz	r3, 80001ca <frame_dummy+0xe>
+ 80001c2:	4903      	ldr	r1, [pc, #12]	@ (80001d0 <frame_dummy+0x14>)
+ 80001c4:	4803      	ldr	r0, [pc, #12]	@ (80001d4 <frame_dummy+0x18>)
+ 80001c6:	f3af 8000 	nop.w
+ 80001ca:	bd08      	pop	{r3, pc}
+ 80001cc:	00000000 	.word	0x00000000
+ 80001d0:	20000058 	.word	0x20000058
+ 80001d4:	080025a0 	.word	0x080025a0
+
+080001d8 <adc_analog_read>:
+
+ADC_Sensor adc;
+
+/* Đọc một kênh ADC1 bằng thanh ghi */
+static uint16_t adc_analog_read(uint8_t channel)
+{
+ 80001d8:	b480      	push	{r7}
+ 80001da:	b083      	sub	sp, #12
+ 80001dc:	af00      	add	r7, sp, #0
+ 80001de:	4603      	mov	r3, r0
+ 80001e0:	71fb      	strb	r3, [r7, #7]
+    /* Chọn một kênh, một phép chuyển đổi */
+    ADC1->SQR1 = 0U;
+ 80001e2:	4b0e      	ldr	r3, [pc, #56]	@ (800021c <adc_analog_read+0x44>)
+ 80001e4:	2200      	movs	r2, #0
+ 80001e6:	62da      	str	r2, [r3, #44]	@ 0x2c
+    ADC1->SQR3 = channel;
+ 80001e8:	4a0c      	ldr	r2, [pc, #48]	@ (800021c <adc_analog_read+0x44>)
+ 80001ea:	79fb      	ldrb	r3, [r7, #7]
+ 80001ec:	6353      	str	r3, [r2, #52]	@ 0x34
+
+    /* Bắt đầu chuyển đổi */
+    ADC1->CR2 |= ADC_CR2_SWSTART;
+ 80001ee:	4b0b      	ldr	r3, [pc, #44]	@ (800021c <adc_analog_read+0x44>)
+ 80001f0:	689b      	ldr	r3, [r3, #8]
+ 80001f2:	4a0a      	ldr	r2, [pc, #40]	@ (800021c <adc_analog_read+0x44>)
+ 80001f4:	f043 4380 	orr.w	r3, r3, #1073741824	@ 0x40000000
+ 80001f8:	6093      	str	r3, [r2, #8]
+
+    /* Chờ chuyển đổi hoàn tất */
+    while ((ADC1->SR & ADC_SR_EOC) == 0U) {
+ 80001fa:	bf00      	nop
+ 80001fc:	4b07      	ldr	r3, [pc, #28]	@ (800021c <adc_analog_read+0x44>)
+ 80001fe:	681b      	ldr	r3, [r3, #0]
+ 8000200:	f003 0302 	and.w	r3, r3, #2
+ 8000204:	2b00      	cmp	r3, #0
+ 8000206:	d0f9      	beq.n	80001fc <adc_analog_read+0x24>
+    }
+
+    /* Đọc DR sẽ xóa cờ EOC */
+    return (uint16_t)ADC1->DR;
+ 8000208:	4b04      	ldr	r3, [pc, #16]	@ (800021c <adc_analog_read+0x44>)
+ 800020a:	6cdb      	ldr	r3, [r3, #76]	@ 0x4c
+ 800020c:	b29b      	uxth	r3, r3
+}
+ 800020e:	4618      	mov	r0, r3
+ 8000210:	370c      	adds	r7, #12
+ 8000212:	46bd      	mov	sp, r7
+ 8000214:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 8000218:	4770      	bx	lr
+ 800021a:	bf00      	nop
+ 800021c:	40012000 	.word	0x40012000
+
+08000220 <adc_delay_peak>:
+
+/* Chờ LED IR và phototransistor ổn định */
+static void adc_delay_peak(void)
+{
+ 8000220:	b480      	push	{r7}
+ 8000222:	b083      	sub	sp, #12
+ 8000224:	af00      	add	r7, sp, #0
+    for (volatile uint32_t wait = 0U; wait < 600U; wait++) {
+ 8000226:	2300      	movs	r3, #0
+ 8000228:	607b      	str	r3, [r7, #4]
+ 800022a:	e003      	b.n	8000234 <adc_delay_peak+0x14>
+        __NOP();
+ 800022c:	bf00      	nop
+    for (volatile uint32_t wait = 0U; wait < 600U; wait++) {
+ 800022e:	687b      	ldr	r3, [r7, #4]
+ 8000230:	3301      	adds	r3, #1
+ 8000232:	607b      	str	r3, [r7, #4]
+ 8000234:	687b      	ldr	r3, [r7, #4]
+ 8000236:	f5b3 7f16 	cmp.w	r3, #600	@ 0x258
+ 800023a:	d3f7      	bcc.n	800022c <adc_delay_peak+0xc>
+    }
+}
+ 800023c:	bf00      	nop
+ 800023e:	bf00      	nop
+ 8000240:	370c      	adds	r7, #12
+ 8000242:	46bd      	mov	sp, r7
+ 8000244:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 8000248:	4770      	bx	lr
+	...
+
+0800024c <adc_begin>:
+
+void adc_begin(void)
+{
+ 800024c:	b480      	push	{r7}
+ 800024e:	b083      	sub	sp, #12
+ 8000250:	af00      	add	r7, sp, #0
+    /* 1. Bật clock GPIOA, GPIOB và ADC1 */
+    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN |
+ 8000252:	4b45      	ldr	r3, [pc, #276]	@ (8000368 <adc_begin+0x11c>)
+ 8000254:	6b1b      	ldr	r3, [r3, #48]	@ 0x30
+ 8000256:	4a44      	ldr	r2, [pc, #272]	@ (8000368 <adc_begin+0x11c>)
+ 8000258:	f043 0303 	orr.w	r3, r3, #3
+ 800025c:	6313      	str	r3, [r2, #48]	@ 0x30
+                    RCC_AHB1ENR_GPIOBEN;
+
+    RCC->APB2ENR |= RCC_APB2ENR_ADC1EN;
+ 800025e:	4b42      	ldr	r3, [pc, #264]	@ (8000368 <adc_begin+0x11c>)
+ 8000260:	6c5b      	ldr	r3, [r3, #68]	@ 0x44
+ 8000262:	4a41      	ldr	r2, [pc, #260]	@ (8000368 <adc_begin+0x11c>)
+ 8000264:	f443 7380 	orr.w	r3, r3, #256	@ 0x100
+ 8000268:	6453      	str	r3, [r2, #68]	@ 0x44
+
+    /* Đảm bảo các lệnh bật clock đã có hiệu lực */
+    (void)RCC->APB2ENR;
+ 800026a:	4b3f      	ldr	r3, [pc, #252]	@ (8000368 <adc_begin+0x11c>)
+ 800026c:	6c5b      	ldr	r3, [r3, #68]	@ 0x44
+
+    /* 2. PA2, PA3, PA4, PA5: Analog mode */
+    GPIOA->MODER &= ~((3U << (2U * 2U)) |
+ 800026e:	4b3f      	ldr	r3, [pc, #252]	@ (800036c <adc_begin+0x120>)
+ 8000270:	681b      	ldr	r3, [r3, #0]
+ 8000272:	4a3e      	ldr	r2, [pc, #248]	@ (800036c <adc_begin+0x120>)
+ 8000274:	f423 637f 	bic.w	r3, r3, #4080	@ 0xff0
+ 8000278:	6013      	str	r3, [r2, #0]
+                      (3U << (3U * 2U)) |
+                      (3U << (4U * 2U)) |
+                      (3U << (5U * 2U)));
+
+    GPIOA->MODER |=  ((3U << (2U * 2U)) |
+ 800027a:	4b3c      	ldr	r3, [pc, #240]	@ (800036c <adc_begin+0x120>)
+ 800027c:	681b      	ldr	r3, [r3, #0]
+ 800027e:	4a3b      	ldr	r2, [pc, #236]	@ (800036c <adc_begin+0x120>)
+ 8000280:	f443 637f 	orr.w	r3, r3, #4080	@ 0xff0
+ 8000284:	6013      	str	r3, [r2, #0]
+                      (3U << (3U * 2U)) |
+                      (3U << (4U * 2U)) |
+                      (3U << (5U * 2U)));
+
+    /* Không dùng pull-up/pull-down trên các chân ADC */
+    GPIOA->PUPDR &= ~((3U << (2U * 2U)) |
+ 8000286:	4b39      	ldr	r3, [pc, #228]	@ (800036c <adc_begin+0x120>)
+ 8000288:	68db      	ldr	r3, [r3, #12]
+ 800028a:	4a38      	ldr	r2, [pc, #224]	@ (800036c <adc_begin+0x120>)
+ 800028c:	f423 637f 	bic.w	r3, r3, #4080	@ 0xff0
+ 8000290:	60d3      	str	r3, [r2, #12]
+                      (3U << (3U * 2U)) |
+                      (3U << (4U * 2U)) |
+                      (3U << (5U * 2U)));
+
+    /* 3. PB6, PB7: Output điều khiển LED IR */
+    GPIOB->MODER &= ~((3U << (6U * 2U)) |
+ 8000292:	4b37      	ldr	r3, [pc, #220]	@ (8000370 <adc_begin+0x124>)
+ 8000294:	681b      	ldr	r3, [r3, #0]
+ 8000296:	4a36      	ldr	r2, [pc, #216]	@ (8000370 <adc_begin+0x124>)
+ 8000298:	f423 4370 	bic.w	r3, r3, #61440	@ 0xf000
+ 800029c:	6013      	str	r3, [r2, #0]
+                      (3U << (7U * 2U)));
+
+    GPIOB->MODER |=  ((1U << (6U * 2U)) |
+ 800029e:	4b34      	ldr	r3, [pc, #208]	@ (8000370 <adc_begin+0x124>)
+ 80002a0:	681b      	ldr	r3, [r3, #0]
+ 80002a2:	4a33      	ldr	r2, [pc, #204]	@ (8000370 <adc_begin+0x124>)
+ 80002a4:	f443 43a0 	orr.w	r3, r3, #20480	@ 0x5000
+ 80002a8:	6013      	str	r3, [r2, #0]
+                      (1U << (7U * 2U)));
+
+    GPIOB->OTYPER &= ~((1U << 6U) | (1U << 7U));
+ 80002aa:	4b31      	ldr	r3, [pc, #196]	@ (8000370 <adc_begin+0x124>)
+ 80002ac:	685b      	ldr	r3, [r3, #4]
+ 80002ae:	4a30      	ldr	r2, [pc, #192]	@ (8000370 <adc_begin+0x124>)
+ 80002b0:	f023 03c0 	bic.w	r3, r3, #192	@ 0xc0
+ 80002b4:	6053      	str	r3, [r2, #4]
+
+    GPIOB->OSPEEDR |= ((3U << (6U * 2U)) |
+ 80002b6:	4b2e      	ldr	r3, [pc, #184]	@ (8000370 <adc_begin+0x124>)
+ 80002b8:	689b      	ldr	r3, [r3, #8]
+ 80002ba:	4a2d      	ldr	r2, [pc, #180]	@ (8000370 <adc_begin+0x124>)
+ 80002bc:	f443 4370 	orr.w	r3, r3, #61440	@ 0xf000
+ 80002c0:	6093      	str	r3, [r2, #8]
+                       (3U << (7U * 2U)));
+
+    GPIOB->PUPDR &= ~((3U << (6U * 2U)) |
+ 80002c2:	4b2b      	ldr	r3, [pc, #172]	@ (8000370 <adc_begin+0x124>)
+ 80002c4:	68db      	ldr	r3, [r3, #12]
+ 80002c6:	4a2a      	ldr	r2, [pc, #168]	@ (8000370 <adc_begin+0x124>)
+ 80002c8:	f423 4370 	bic.w	r3, r3, #61440	@ 0xf000
+ 80002cc:	60d3      	str	r3, [r2, #12]
+                      (3U << (7U * 2U)));
+
+    /* Tắt cả hai LED IR ban đầu */
+    GPIOB->BSRR = GPIO_BSRR_BR6 | GPIO_BSRR_BR7;
+ 80002ce:	4b28      	ldr	r3, [pc, #160]	@ (8000370 <adc_begin+0x124>)
+ 80002d0:	f44f 0240 	mov.w	r2, #12582912	@ 0xc00000
+ 80002d4:	619a      	str	r2, [r3, #24]
+
+    /* 4. Cấu hình clock ADC1: PCLK2 / 4 */
+    ADC->CCR &= ~(3U << 16U);
+ 80002d6:	4b27      	ldr	r3, [pc, #156]	@ (8000374 <adc_begin+0x128>)
+ 80002d8:	685b      	ldr	r3, [r3, #4]
+ 80002da:	4a26      	ldr	r2, [pc, #152]	@ (8000374 <adc_begin+0x128>)
+ 80002dc:	f423 3340 	bic.w	r3, r3, #196608	@ 0x30000
+ 80002e0:	6053      	str	r3, [r2, #4]
+    ADC->CCR |=  (1U << 16U);
+ 80002e2:	4b24      	ldr	r3, [pc, #144]	@ (8000374 <adc_begin+0x128>)
+ 80002e4:	685b      	ldr	r3, [r3, #4]
+ 80002e6:	4a23      	ldr	r2, [pc, #140]	@ (8000374 <adc_begin+0x128>)
+ 80002e8:	f443 3380 	orr.w	r3, r3, #65536	@ 0x10000
+ 80002ec:	6053      	str	r3, [r2, #4]
+
+    /* 5. Cấu hình ADC1 */
+    ADC1->CR1 = 0U;
+ 80002ee:	4b22      	ldr	r3, [pc, #136]	@ (8000378 <adc_begin+0x12c>)
+ 80002f0:	2200      	movs	r2, #0
+ 80002f2:	605a      	str	r2, [r3, #4]
+    ADC1->CR2 = 0U;
+ 80002f4:	4b20      	ldr	r3, [pc, #128]	@ (8000378 <adc_begin+0x12c>)
+ 80002f6:	2200      	movs	r2, #0
+ 80002f8:	609a      	str	r2, [r3, #8]
+
+    /* Một lần chuyển đổi trong mỗi sequence */
+    ADC1->SQR1 = 0U;
+ 80002fa:	4b1f      	ldr	r3, [pc, #124]	@ (8000378 <adc_begin+0x12c>)
+ 80002fc:	2200      	movs	r2, #0
+ 80002fe:	62da      	str	r2, [r3, #44]	@ 0x2c
+
+    /* Sampling time = 480 cycles cho kênh 2, 3, 4, 5 */
+    ADC1->SMPR2 &= ~((7U << (3U * ADC_CH_SENFL)) |
+ 8000300:	4b1d      	ldr	r3, [pc, #116]	@ (8000378 <adc_begin+0x12c>)
+ 8000302:	691b      	ldr	r3, [r3, #16]
+ 8000304:	4a1c      	ldr	r2, [pc, #112]	@ (8000378 <adc_begin+0x12c>)
+ 8000306:	f423 337f 	bic.w	r3, r3, #261120	@ 0x3fc00
+ 800030a:	f423 7370 	bic.w	r3, r3, #960	@ 0x3c0
+ 800030e:	6113      	str	r3, [r2, #16]
+                    (7U << (3U * ADC_CH_SENL))  |
+                    (7U << (3U * ADC_CH_SENR))  |
+                    (7U << (3U * ADC_CH_SENFR)));
+
+    ADC1->SMPR2 |=  ((7U << (3U * ADC_CH_SENFL)) |
+ 8000310:	4b19      	ldr	r3, [pc, #100]	@ (8000378 <adc_begin+0x12c>)
+ 8000312:	691b      	ldr	r3, [r3, #16]
+ 8000314:	4a18      	ldr	r2, [pc, #96]	@ (8000378 <adc_begin+0x12c>)
+ 8000316:	f443 337f 	orr.w	r3, r3, #261120	@ 0x3fc00
+ 800031a:	f443 7370 	orr.w	r3, r3, #960	@ 0x3c0
+ 800031e:	6113      	str	r3, [r2, #16]
+                    (7U << (3U * ADC_CH_SENL))  |
+                    (7U << (3U * ADC_CH_SENR))  |
+                    (7U << (3U * ADC_CH_SENFR)));
+
+    /* Bật ADC1 */
+    ADC1->CR2 |= ADC_CR2_ADON;
+ 8000320:	4b15      	ldr	r3, [pc, #84]	@ (8000378 <adc_begin+0x12c>)
+ 8000322:	689b      	ldr	r3, [r3, #8]
+ 8000324:	4a14      	ldr	r2, [pc, #80]	@ (8000378 <adc_begin+0x12c>)
+ 8000326:	f043 0301 	orr.w	r3, r3, #1
+ 800032a:	6093      	str	r3, [r2, #8]
+
+    /* Chờ ADC ổn định */
+    for (volatile uint32_t wait = 0U; wait < 1000U; wait++) {
+ 800032c:	2300      	movs	r3, #0
+ 800032e:	607b      	str	r3, [r7, #4]
+ 8000330:	e003      	b.n	800033a <adc_begin+0xee>
+        __NOP();
+ 8000332:	bf00      	nop
+    for (volatile uint32_t wait = 0U; wait < 1000U; wait++) {
+ 8000334:	687b      	ldr	r3, [r7, #4]
+ 8000336:	3301      	adds	r3, #1
+ 8000338:	607b      	str	r3, [r7, #4]
+ 800033a:	687b      	ldr	r3, [r7, #4]
+ 800033c:	f5b3 7f7a 	cmp.w	r3, #1000	@ 0x3e8
+ 8000340:	d3f7      	bcc.n	8000332 <adc_begin+0xe6>
+    }
+
+    /* Khởi tạo giá trị cảm biến */
+    adc.final_val[0] = 0U;
+ 8000342:	4b0e      	ldr	r3, [pc, #56]	@ (800037c <adc_begin+0x130>)
+ 8000344:	2200      	movs	r2, #0
+ 8000346:	801a      	strh	r2, [r3, #0]
+    adc.final_val[1] = 0U;
+ 8000348:	4b0c      	ldr	r3, [pc, #48]	@ (800037c <adc_begin+0x130>)
+ 800034a:	2200      	movs	r2, #0
+ 800034c:	805a      	strh	r2, [r3, #2]
+    adc.final_val[2] = 0U;
+ 800034e:	4b0b      	ldr	r3, [pc, #44]	@ (800037c <adc_begin+0x130>)
+ 8000350:	2200      	movs	r2, #0
+ 8000352:	809a      	strh	r2, [r3, #4]
+    adc.final_val[3] = 0U;
+ 8000354:	4b09      	ldr	r3, [pc, #36]	@ (800037c <adc_begin+0x130>)
+ 8000356:	2200      	movs	r2, #0
+ 8000358:	80da      	strh	r2, [r3, #6]
+}
+ 800035a:	bf00      	nop
+ 800035c:	370c      	adds	r7, #12
+ 800035e:	46bd      	mov	sp, r7
+ 8000360:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 8000364:	4770      	bx	lr
+ 8000366:	bf00      	nop
+ 8000368:	40023800 	.word	0x40023800
+ 800036c:	40020000 	.word	0x40020000
+ 8000370:	40020400 	.word	0x40020400
+ 8000374:	40012300 	.word	0x40012300
+ 8000378:	40012000 	.word	0x40012000
+ 800037c:	20000070 	.word	0x20000070
+
+08000380 <adc_update>:
+
+void adc_update(void)
+{
+ 8000380:	b580      	push	{r7, lr}
+ 8000382:	b088      	sub	sp, #32
+ 8000384:	af00      	add	r7, sp, #0
+    /* =====================================================
+       CỤM 1: PB6 bật LED IR1, đọc FL và R
+       ===================================================== */
+
+    /* Đọc ánh sáng môi trường khi LED tắt */
+    amb_fl = (int)adc_analog_read(ADC_CH_SENFL);
+ 8000386:	2002      	movs	r0, #2
+ 8000388:	f7ff ff26 	bl	80001d8 <adc_analog_read>
+ 800038c:	4603      	mov	r3, r0
+ 800038e:	61fb      	str	r3, [r7, #28]
+    amb_r  = (int)adc_analog_read(ADC_CH_SENR);
+ 8000390:	2004      	movs	r0, #4
+ 8000392:	f7ff ff21 	bl	80001d8 <adc_analog_read>
+ 8000396:	4603      	mov	r3, r0
+ 8000398:	61bb      	str	r3, [r7, #24]
+
+    /* Bật LED IR1 */
+    GPIOB->BSRR = GPIO_BSRR_BS6;
+ 800039a:	4b36      	ldr	r3, [pc, #216]	@ (8000474 <adc_update+0xf4>)
+ 800039c:	2240      	movs	r2, #64	@ 0x40
+ 800039e:	619a      	str	r2, [r3, #24]
+
+    adc_delay_peak();
+ 80003a0:	f7ff ff3e 	bl	8000220 <adc_delay_peak>
+
+    /* Đọc tín hiệu khi LED bật */
+    peak_fl = (int)adc_analog_read(ADC_CH_SENFL);
+ 80003a4:	2002      	movs	r0, #2
+ 80003a6:	f7ff ff17 	bl	80001d8 <adc_analog_read>
+ 80003aa:	4603      	mov	r3, r0
+ 80003ac:	617b      	str	r3, [r7, #20]
+    peak_r  = (int)adc_analog_read(ADC_CH_SENR);
+ 80003ae:	2004      	movs	r0, #4
+ 80003b0:	f7ff ff12 	bl	80001d8 <adc_analog_read>
+ 80003b4:	4603      	mov	r3, r0
+ 80003b6:	613b      	str	r3, [r7, #16]
+
+    /* Tắt LED ngay sau khi lấy mẫu */
+    GPIOB->BSRR = GPIO_BSRR_BR6;
+ 80003b8:	4b2e      	ldr	r3, [pc, #184]	@ (8000474 <adc_update+0xf4>)
+ 80003ba:	f44f 0280 	mov.w	r2, #4194304	@ 0x400000
+ 80003be:	619a      	str	r2, [r3, #24]
+
+    /* Trừ ánh sáng môi trường, tránh số âm */
+    adc.final_val[0] =
+ 80003c0:	697a      	ldr	r2, [r7, #20]
+ 80003c2:	69fb      	ldr	r3, [r7, #28]
+ 80003c4:	429a      	cmp	r2, r3
+ 80003c6:	dd06      	ble.n	80003d6 <adc_update+0x56>
+        (peak_fl > amb_fl) ? (uint16_t)(peak_fl - amb_fl) : 0U;
+ 80003c8:	697b      	ldr	r3, [r7, #20]
+ 80003ca:	b29a      	uxth	r2, r3
+ 80003cc:	69fb      	ldr	r3, [r7, #28]
+ 80003ce:	b29b      	uxth	r3, r3
+    adc.final_val[0] =
+ 80003d0:	1ad3      	subs	r3, r2, r3
+ 80003d2:	b29b      	uxth	r3, r3
+ 80003d4:	e000      	b.n	80003d8 <adc_update+0x58>
+ 80003d6:	2300      	movs	r3, #0
+ 80003d8:	4a27      	ldr	r2, [pc, #156]	@ (8000478 <adc_update+0xf8>)
+ 80003da:	8013      	strh	r3, [r2, #0]
+
+    adc.final_val[2] =
+ 80003dc:	693a      	ldr	r2, [r7, #16]
+ 80003de:	69bb      	ldr	r3, [r7, #24]
+ 80003e0:	429a      	cmp	r2, r3
+ 80003e2:	dd06      	ble.n	80003f2 <adc_update+0x72>
+        (peak_r > amb_r) ? (uint16_t)(peak_r - amb_r) : 0U;
+ 80003e4:	693b      	ldr	r3, [r7, #16]
+ 80003e6:	b29a      	uxth	r2, r3
+ 80003e8:	69bb      	ldr	r3, [r7, #24]
+ 80003ea:	b29b      	uxth	r3, r3
+    adc.final_val[2] =
+ 80003ec:	1ad3      	subs	r3, r2, r3
+ 80003ee:	b29b      	uxth	r3, r3
+ 80003f0:	e000      	b.n	80003f4 <adc_update+0x74>
+ 80003f2:	2300      	movs	r3, #0
+ 80003f4:	4a20      	ldr	r2, [pc, #128]	@ (8000478 <adc_update+0xf8>)
+ 80003f6:	8093      	strh	r3, [r2, #4]
+
+    /* =====================================================
+       CỤM 2: PB7 bật LED IR2, đọc L và FR
+       ===================================================== */
+
+    amb_l  = (int)adc_analog_read(ADC_CH_SENL);
+ 80003f8:	2003      	movs	r0, #3
+ 80003fa:	f7ff feed 	bl	80001d8 <adc_analog_read>
+ 80003fe:	4603      	mov	r3, r0
+ 8000400:	60fb      	str	r3, [r7, #12]
+    amb_fr = (int)adc_analog_read(ADC_CH_SENFR);
+ 8000402:	2005      	movs	r0, #5
+ 8000404:	f7ff fee8 	bl	80001d8 <adc_analog_read>
+ 8000408:	4603      	mov	r3, r0
+ 800040a:	60bb      	str	r3, [r7, #8]
+
+    GPIOB->BSRR = GPIO_BSRR_BS7;
+ 800040c:	4b19      	ldr	r3, [pc, #100]	@ (8000474 <adc_update+0xf4>)
+ 800040e:	2280      	movs	r2, #128	@ 0x80
+ 8000410:	619a      	str	r2, [r3, #24]
+
+    adc_delay_peak();
+ 8000412:	f7ff ff05 	bl	8000220 <adc_delay_peak>
+
+    peak_l  = (int)adc_analog_read(ADC_CH_SENL);
+ 8000416:	2003      	movs	r0, #3
+ 8000418:	f7ff fede 	bl	80001d8 <adc_analog_read>
+ 800041c:	4603      	mov	r3, r0
+ 800041e:	607b      	str	r3, [r7, #4]
+    peak_fr = (int)adc_analog_read(ADC_CH_SENFR);
+ 8000420:	2005      	movs	r0, #5
+ 8000422:	f7ff fed9 	bl	80001d8 <adc_analog_read>
+ 8000426:	4603      	mov	r3, r0
+ 8000428:	603b      	str	r3, [r7, #0]
+
+    GPIOB->BSRR = GPIO_BSRR_BR7;
+ 800042a:	4b12      	ldr	r3, [pc, #72]	@ (8000474 <adc_update+0xf4>)
+ 800042c:	f44f 0200 	mov.w	r2, #8388608	@ 0x800000
+ 8000430:	619a      	str	r2, [r3, #24]
+
+    adc.final_val[1] =
+ 8000432:	687a      	ldr	r2, [r7, #4]
+ 8000434:	68fb      	ldr	r3, [r7, #12]
+ 8000436:	429a      	cmp	r2, r3
+ 8000438:	dd06      	ble.n	8000448 <adc_update+0xc8>
+        (peak_l > amb_l) ? (uint16_t)(peak_l - amb_l) : 0U;
+ 800043a:	687b      	ldr	r3, [r7, #4]
+ 800043c:	b29a      	uxth	r2, r3
+ 800043e:	68fb      	ldr	r3, [r7, #12]
+ 8000440:	b29b      	uxth	r3, r3
+    adc.final_val[1] =
+ 8000442:	1ad3      	subs	r3, r2, r3
+ 8000444:	b29b      	uxth	r3, r3
+ 8000446:	e000      	b.n	800044a <adc_update+0xca>
+ 8000448:	2300      	movs	r3, #0
+ 800044a:	4a0b      	ldr	r2, [pc, #44]	@ (8000478 <adc_update+0xf8>)
+ 800044c:	8053      	strh	r3, [r2, #2]
+
+    adc.final_val[3] =
+ 800044e:	683a      	ldr	r2, [r7, #0]
+ 8000450:	68bb      	ldr	r3, [r7, #8]
+ 8000452:	429a      	cmp	r2, r3
+ 8000454:	dd06      	ble.n	8000464 <adc_update+0xe4>
+        (peak_fr > amb_fr) ? (uint16_t)(peak_fr - amb_fr) : 0U;
+ 8000456:	683b      	ldr	r3, [r7, #0]
+ 8000458:	b29a      	uxth	r2, r3
+ 800045a:	68bb      	ldr	r3, [r7, #8]
+ 800045c:	b29b      	uxth	r3, r3
+    adc.final_val[3] =
+ 800045e:	1ad3      	subs	r3, r2, r3
+ 8000460:	b29b      	uxth	r3, r3
+ 8000462:	e000      	b.n	8000466 <adc_update+0xe6>
+ 8000464:	2300      	movs	r3, #0
+ 8000466:	4a04      	ldr	r2, [pc, #16]	@ (8000478 <adc_update+0xf8>)
+ 8000468:	80d3      	strh	r3, [r2, #6]
+}
+ 800046a:	bf00      	nop
+ 800046c:	3720      	adds	r7, #32
+ 800046e:	46bd      	mov	sp, r7
+ 8000470:	bd80      	pop	{r7, pc}
+ 8000472:	bf00      	nop
+ 8000474:	40020400 	.word	0x40020400
+ 8000478:	20000070 	.word	0x20000070
+
+0800047c <adc_get_FL>:
+
+/* Getter giữ nguyên thứ tự FL, L, R, FR */
+uint16_t adc_get_FL(void)
+{
+ 800047c:	b480      	push	{r7}
+ 800047e:	af00      	add	r7, sp, #0
+    return adc.final_val[0];
+ 8000480:	4b03      	ldr	r3, [pc, #12]	@ (8000490 <adc_get_FL+0x14>)
+ 8000482:	881b      	ldrh	r3, [r3, #0]
+ 8000484:	b29b      	uxth	r3, r3
+}
+ 8000486:	4618      	mov	r0, r3
+ 8000488:	46bd      	mov	sp, r7
+ 800048a:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 800048e:	4770      	bx	lr
+ 8000490:	20000070 	.word	0x20000070
+
+08000494 <adc_get_L>:
+
+uint16_t adc_get_L(void)
+{
+ 8000494:	b480      	push	{r7}
+ 8000496:	af00      	add	r7, sp, #0
+    return adc.final_val[1];
+ 8000498:	4b03      	ldr	r3, [pc, #12]	@ (80004a8 <adc_get_L+0x14>)
+ 800049a:	885b      	ldrh	r3, [r3, #2]
+ 800049c:	b29b      	uxth	r3, r3
+}
+ 800049e:	4618      	mov	r0, r3
+ 80004a0:	46bd      	mov	sp, r7
+ 80004a2:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 80004a6:	4770      	bx	lr
+ 80004a8:	20000070 	.word	0x20000070
+
+080004ac <adc_get_R>:
+
+uint16_t adc_get_R(void)
+{
+ 80004ac:	b480      	push	{r7}
+ 80004ae:	af00      	add	r7, sp, #0
+    return adc.final_val[2];
+ 80004b0:	4b03      	ldr	r3, [pc, #12]	@ (80004c0 <adc_get_R+0x14>)
+ 80004b2:	889b      	ldrh	r3, [r3, #4]
+ 80004b4:	b29b      	uxth	r3, r3
+}
+ 80004b6:	4618      	mov	r0, r3
+ 80004b8:	46bd      	mov	sp, r7
+ 80004ba:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 80004be:	4770      	bx	lr
+ 80004c0:	20000070 	.word	0x20000070
+
+080004c4 <adc_get_FR>:
+
+uint16_t adc_get_FR(void)
+{
+ 80004c4:	b480      	push	{r7}
+ 80004c6:	af00      	add	r7, sp, #0
+    return adc.final_val[3];
+ 80004c8:	4b03      	ldr	r3, [pc, #12]	@ (80004d8 <adc_get_FR+0x14>)
+ 80004ca:	88db      	ldrh	r3, [r3, #6]
+ 80004cc:	b29b      	uxth	r3, r3
+}
+ 80004ce:	4618      	mov	r0, r3
+ 80004d0:	46bd      	mov	sp, r7
+ 80004d2:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 80004d6:	4770      	bx	lr
+ 80004d8:	20000070 	.word	0x20000070
+
+080004dc <Encoder_Get_Left_Count>:
+void Encoder_Reset(void) {
+    TIM2->CNT = 0;
+    TIM3->CNT = 0;
+}
+
+int32_t Encoder_Get_Left_Count(void) {
+ 80004dc:	b480      	push	{r7}
+ 80004de:	af00      	add	r7, sp, #0
+    return (int32_t)TIM2->CNT;
+ 80004e0:	f04f 4380 	mov.w	r3, #1073741824	@ 0x40000000
+ 80004e4:	6a5b      	ldr	r3, [r3, #36]	@ 0x24
+}
+ 80004e6:	4618      	mov	r0, r3
+ 80004e8:	46bd      	mov	sp, r7
+ 80004ea:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 80004ee:	4770      	bx	lr
+
+080004f0 <Encoder_Get_Right_Count>:
+
+int32_t Encoder_Get_Right_Count(void) {
+ 80004f0:	b480      	push	{r7}
+ 80004f2:	af00      	add	r7, sp, #0
+    return (int32_t)((int16_t)TIM3->CNT);
+ 80004f4:	4b03      	ldr	r3, [pc, #12]	@ (8000504 <Encoder_Get_Right_Count+0x14>)
+ 80004f6:	6a5b      	ldr	r3, [r3, #36]	@ 0x24
+ 80004f8:	b21b      	sxth	r3, r3
+}
+ 80004fa:	4618      	mov	r0, r3
+ 80004fc:	46bd      	mov	sp, r7
+ 80004fe:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 8000502:	4770      	bx	lr
+ 8000504:	40000400 	.word	0x40000400
+
+08000508 <Encoder_Get_Left_Distance_MM>:
+
+float Encoder_Get_Left_Distance_MM(void) {
+ 8000508:	b580      	push	{r7, lr}
+ 800050a:	af00      	add	r7, sp, #0
+    return (float)Encoder_Get_Left_Count() / PULSES_PER_MM;
+ 800050c:	f7ff ffe6 	bl	80004dc <Encoder_Get_Left_Count>
+ 8000510:	ee07 0a90 	vmov	s15, r0
+ 8000514:	eef8 7ae7 	vcvt.f32.s32	s15, s15
+ 8000518:	ed9f 7a04 	vldr	s14, [pc, #16]	@ 800052c <Encoder_Get_Left_Distance_MM+0x24>
+ 800051c:	eec7 6a87 	vdiv.f32	s13, s15, s14
+ 8000520:	eef0 7a66 	vmov.f32	s15, s13
+}
+ 8000524:	eeb0 0a67 	vmov.f32	s0, s15
+ 8000528:	bd80      	pop	{r7, pc}
+ 800052a:	bf00      	nop
+ 800052c:	41e4c5bb 	.word	0x41e4c5bb
+
+08000530 <Encoder_Get_Right_Distance_MM>:
+
+float Encoder_Get_Right_Distance_MM(void) {
+ 8000530:	b580      	push	{r7, lr}
+ 8000532:	af00      	add	r7, sp, #0
+    return (float)Encoder_Get_Right_Count() / PULSES_PER_MM;
+ 8000534:	f7ff ffdc 	bl	80004f0 <Encoder_Get_Right_Count>
+ 8000538:	ee07 0a90 	vmov	s15, r0
+ 800053c:	eef8 7ae7 	vcvt.f32.s32	s15, s15
+ 8000540:	ed9f 7a04 	vldr	s14, [pc, #16]	@ 8000554 <Encoder_Get_Right_Distance_MM+0x24>
+ 8000544:	eec7 6a87 	vdiv.f32	s13, s15, s14
+ 8000548:	eef0 7a66 	vmov.f32	s15, s13
+}
+ 800054c:	eeb0 0a67 	vmov.f32	s0, s15
+ 8000550:	bd80      	pop	{r7, pc}
+ 8000552:	bf00      	nop
+ 8000554:	41e4c5bb 	.word	0x41e4c5bb
+
+08000558 <Encoder_Get_Distance_MM>:
+
+float Encoder_Get_Distance_MM(void) {
+ 8000558:	b580      	push	{r7, lr}
+ 800055a:	ed2d 8b02 	vpush	{d8}
+ 800055e:	af00      	add	r7, sp, #0
+    return (Encoder_Get_Left_Distance_MM() + Encoder_Get_Right_Distance_MM()) * 0.5f;
+ 8000560:	f7ff ffd2 	bl	8000508 <Encoder_Get_Left_Distance_MM>
+ 8000564:	eeb0 8a40 	vmov.f32	s16, s0
+ 8000568:	f7ff ffe2 	bl	8000530 <Encoder_Get_Right_Distance_MM>
+ 800056c:	eef0 7a40 	vmov.f32	s15, s0
+ 8000570:	ee78 7a27 	vadd.f32	s15, s16, s15
+ 8000574:	eeb6 7a00 	vmov.f32	s14, #96	@ 0x3f000000  0.5
+ 8000578:	ee67 7a87 	vmul.f32	s15, s15, s14
+}
+ 800057c:	eeb0 0a67 	vmov.f32	s0, s15
+ 8000580:	46bd      	mov	sp, r7
+ 8000582:	ecbd 8b02 	vpop	{d8}
+ 8000586:	bd80      	pop	{r7, pc}
+
+08000588 <clamp_float>:
+ */
+
+Sensors sensor;
+
+static float clamp_float(float value, float min_value, float max_value)
+{
+ 8000588:	b480      	push	{r7}
+ 800058a:	b085      	sub	sp, #20
+ 800058c:	af00      	add	r7, sp, #0
+ 800058e:	ed87 0a03 	vstr	s0, [r7, #12]
+ 8000592:	edc7 0a02 	vstr	s1, [r7, #8]
+ 8000596:	ed87 1a01 	vstr	s2, [r7, #4]
+    if (value < min_value) return min_value;
+ 800059a:	ed97 7a03 	vldr	s14, [r7, #12]
+ 800059e:	edd7 7a02 	vldr	s15, [r7, #8]
+ 80005a2:	eeb4 7ae7 	vcmpe.f32	s14, s15
+ 80005a6:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 80005aa:	d501      	bpl.n	80005b0 <clamp_float+0x28>
+ 80005ac:	68bb      	ldr	r3, [r7, #8]
+ 80005ae:	e00b      	b.n	80005c8 <clamp_float+0x40>
+    if (value > max_value) return max_value;
+ 80005b0:	ed97 7a03 	vldr	s14, [r7, #12]
+ 80005b4:	edd7 7a01 	vldr	s15, [r7, #4]
+ 80005b8:	eeb4 7ae7 	vcmpe.f32	s14, s15
+ 80005bc:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 80005c0:	dd01      	ble.n	80005c6 <clamp_float+0x3e>
+ 80005c2:	687b      	ldr	r3, [r7, #4]
+ 80005c4:	e000      	b.n	80005c8 <clamp_float+0x40>
+    return value;
+ 80005c6:	68fb      	ldr	r3, [r7, #12]
+}
+ 80005c8:	ee07 3a90 	vmov	s15, r3
+ 80005cc:	eeb0 0a67 	vmov.f32	s0, s15
+ 80005d0:	3714      	adds	r7, #20
+ 80005d2:	46bd      	mov	sp, r7
+ 80005d4:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 80005d8:	4770      	bx	lr
+
+080005da <safe_sqrt_adc>:
+    if (value > max_value) return max_value;
+    return value;
+}
+
+static float safe_sqrt_adc(int raw)
+{
+ 80005da:	b580      	push	{r7, lr}
+ 80005dc:	b082      	sub	sp, #8
+ 80005de:	af00      	add	r7, sp, #0
+ 80005e0:	6078      	str	r0, [r7, #4]
+    return sqrtf((float)((raw > 0) ? raw : 1));
+ 80005e2:	687b      	ldr	r3, [r7, #4]
+ 80005e4:	2b00      	cmp	r3, #0
+ 80005e6:	dd05      	ble.n	80005f4 <safe_sqrt_adc+0x1a>
+ 80005e8:	687b      	ldr	r3, [r7, #4]
+ 80005ea:	ee07 3a90 	vmov	s15, r3
+ 80005ee:	eef8 7ae7 	vcvt.f32.s32	s15, s15
+ 80005f2:	e001      	b.n	80005f8 <safe_sqrt_adc+0x1e>
+ 80005f4:	eef7 7a00 	vmov.f32	s15, #112	@ 0x3f800000  1.0
+ 80005f8:	eeb0 0a67 	vmov.f32	s0, s15
+ 80005fc:	f001 fa00 	bl	8001a00 <sqrtf>
+ 8000600:	eef0 7a40 	vmov.f32	s15, s0
+}
+ 8000604:	eeb0 0a67 	vmov.f32	s0, s15
+ 8000608:	3708      	adds	r7, #8
+ 800060a:	46bd      	mov	sp, r7
+ 800060c:	bd80      	pop	{r7, pc}
+	...
+
+08000610 <sensor_init>:
+
+void sensor_init(void)
+{
+ 8000610:	b480      	push	{r7}
+ 8000612:	af00      	add	r7, sp, #0
+    sensor.LastSteeringError = 0.0f;
+ 8000614:	4b22      	ldr	r3, [pc, #136]	@ (80006a0 <sensor_init+0x90>)
+ 8000616:	f04f 0200 	mov.w	r2, #0
+ 800061a:	601a      	str	r2, [r3, #0]
+    sensor.Active = false;
+ 800061c:	4b20      	ldr	r3, [pc, #128]	@ (80006a0 <sensor_init+0x90>)
+ 800061e:	2200      	movs	r2, #0
+ 8000620:	711a      	strb	r2, [r3, #4]
+    sensor.CrossTrackError = 0.0f;
+ 8000622:	4b1f      	ldr	r3, [pc, #124]	@ (80006a0 <sensor_init+0x90>)
+ 8000624:	f04f 0200 	mov.w	r2, #0
+ 8000628:	609a      	str	r2, [r3, #8]
+    sensor.SteeringAdjustment = 0.0f;
+ 800062a:	4b1d      	ldr	r3, [pc, #116]	@ (80006a0 <sensor_init+0x90>)
+ 800062c:	f04f 0200 	mov.w	r2, #0
+ 8000630:	60da      	str	r2, [r3, #12]
+    sensor.FrontSum = 0;
+ 8000632:	4b1b      	ldr	r3, [pc, #108]	@ (80006a0 <sensor_init+0x90>)
+ 8000634:	2200      	movs	r2, #0
+ 8000636:	611a      	str	r2, [r3, #16]
+    sensor.FrontDiff = 0;
+ 8000638:	4b19      	ldr	r3, [pc, #100]	@ (80006a0 <sensor_init+0x90>)
+ 800063a:	2200      	movs	r2, #0
+ 800063c:	615a      	str	r2, [r3, #20]
+
+    sensor.lfs_val = 0;
+ 800063e:	4b18      	ldr	r3, [pc, #96]	@ (80006a0 <sensor_init+0x90>)
+ 8000640:	2200      	movs	r2, #0
+ 8000642:	619a      	str	r2, [r3, #24]
+    sensor.lss_val = 0;
+ 8000644:	4b16      	ldr	r3, [pc, #88]	@ (80006a0 <sensor_init+0x90>)
+ 8000646:	2200      	movs	r2, #0
+ 8000648:	61da      	str	r2, [r3, #28]
+    sensor.rss_val = 0;
+ 800064a:	4b15      	ldr	r3, [pc, #84]	@ (80006a0 <sensor_init+0x90>)
+ 800064c:	2200      	movs	r2, #0
+ 800064e:	621a      	str	r2, [r3, #32]
+    sensor.rfs_val = 0;
+ 8000650:	4b13      	ldr	r3, [pc, #76]	@ (80006a0 <sensor_init+0x90>)
+ 8000652:	2200      	movs	r2, #0
+ 8000654:	625a      	str	r2, [r3, #36]	@ 0x24
+
+    sensor.SeeFrontWall = false;
+ 8000656:	4b12      	ldr	r3, [pc, #72]	@ (80006a0 <sensor_init+0x90>)
+ 8000658:	2200      	movs	r2, #0
+ 800065a:	f883 2028 	strb.w	r2, [r3, #40]	@ 0x28
+    sensor.SeeLeftWall = false;
+ 800065e:	4b10      	ldr	r3, [pc, #64]	@ (80006a0 <sensor_init+0x90>)
+ 8000660:	2200      	movs	r2, #0
+ 8000662:	f883 2029 	strb.w	r2, [r3, #41]	@ 0x29
+    sensor.SeeRightWall = false;
+ 8000666:	4b0e      	ldr	r3, [pc, #56]	@ (80006a0 <sensor_init+0x90>)
+ 8000668:	2200      	movs	r2, #0
+ 800066a:	f883 202a 	strb.w	r2, [r3, #42]	@ 0x2a
+
+    sensor.scale_lss = 2119.2158f;
+ 800066e:	4b0c      	ldr	r3, [pc, #48]	@ (80006a0 <sensor_init+0x90>)
+ 8000670:	4a0c      	ldr	r2, [pc, #48]	@ (80006a4 <sensor_init+0x94>)
+ 8000672:	62da      	str	r2, [r3, #44]	@ 0x2c
+    sensor.scale_rss = 2145.2858f;
+ 8000674:	4b0a      	ldr	r3, [pc, #40]	@ (80006a0 <sensor_init+0x90>)
+ 8000676:	4a0c      	ldr	r2, [pc, #48]	@ (80006a8 <sensor_init+0x98>)
+ 8000678:	631a      	str	r2, [r3, #48]	@ 0x30
+    sensor.scale_lfs = 3668.6240f;
+ 800067a:	4b09      	ldr	r3, [pc, #36]	@ (80006a0 <sensor_init+0x90>)
+ 800067c:	4a0b      	ldr	r2, [pc, #44]	@ (80006ac <sensor_init+0x9c>)
+ 800067e:	635a      	str	r2, [r3, #52]	@ 0x34
+    sensor.scale_rfs = 3452.4658f;
+ 8000680:	4b07      	ldr	r3, [pc, #28]	@ (80006a0 <sensor_init+0x90>)
+ 8000682:	4a0b      	ldr	r2, [pc, #44]	@ (80006b0 <sensor_init+0xa0>)
+ 8000684:	639a      	str	r2, [r3, #56]	@ 0x38
+
+    sensor.steering_mode = STEER_NORMAL;
+ 8000686:	4b06      	ldr	r3, [pc, #24]	@ (80006a0 <sensor_init+0x90>)
+ 8000688:	2200      	movs	r2, #0
+ 800068a:	f883 203c 	strb.w	r2, [r3, #60]	@ 0x3c
+    sensor.filter_initialized = false;
+ 800068e:	4b04      	ldr	r3, [pc, #16]	@ (80006a0 <sensor_init+0x90>)
+ 8000690:	2200      	movs	r2, #0
+ 8000692:	f883 203d 	strb.w	r2, [r3, #61]	@ 0x3d
+}
+ 8000696:	bf00      	nop
+ 8000698:	46bd      	mov	sp, r7
+ 800069a:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 800069e:	4770      	bx	lr
+ 80006a0:	20000078 	.word	0x20000078
+ 80006a4:	45047374 	.word	0x45047374
+ 80006a8:	45061493 	.word	0x45061493
+ 80006ac:	456549fc 	.word	0x456549fc
+ 80006b0:	4557c774 	.word	0x4557c774
+
+080006b4 <sensor_get_steering_feedback>:
+{
+    return sensor.FrontDiff;
+}
+
+float sensor_get_steering_feedback(void)
+{
+ 80006b4:	b480      	push	{r7}
+ 80006b6:	af00      	add	r7, sp, #0
+    return sensor.SteeringAdjustment;
+ 80006b8:	4b04      	ldr	r3, [pc, #16]	@ (80006cc <sensor_get_steering_feedback+0x18>)
+ 80006ba:	68db      	ldr	r3, [r3, #12]
+ 80006bc:	ee07 3a90 	vmov	s15, r3
+}
+ 80006c0:	eeb0 0a67 	vmov.f32	s0, s15
+ 80006c4:	46bd      	mov	sp, r7
+ 80006c6:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 80006ca:	4770      	bx	lr
+ 80006cc:	20000078 	.word	0x20000078
+
+080006d0 <sensor_calculate_steering_adjustment>:
+{
+    return sensor.CrossTrackError;
+}
+
+float sensor_calculate_steering_adjustment(void)
+{
+ 80006d0:	b580      	push	{r7, lr}
+ 80006d2:	b086      	sub	sp, #24
+ 80006d4:	af00      	add	r7, sp, #0
+    float error = sensor.CrossTrackError;
+ 80006d6:	4b19      	ldr	r3, [pc, #100]	@ (800073c <sensor_calculate_steering_adjustment+0x6c>)
+ 80006d8:	689b      	ldr	r3, [r3, #8]
+ 80006da:	617b      	str	r3, [r7, #20]
+
+    float p_term = STEERING_KP * error;
+ 80006dc:	697b      	ldr	r3, [r7, #20]
+ 80006de:	613b      	str	r3, [r7, #16]
+    float d_term = STEERING_KD *
+                   (error - sensor.LastSteeringError);
+ 80006e0:	4b16      	ldr	r3, [pc, #88]	@ (800073c <sensor_calculate_steering_adjustment+0x6c>)
+ 80006e2:	edd3 7a00 	vldr	s15, [r3]
+ 80006e6:	ed97 7a05 	vldr	s14, [r7, #20]
+ 80006ea:	ee77 7a67 	vsub.f32	s15, s14, s15
+    float d_term = STEERING_KD *
+ 80006ee:	ed9f 7a14 	vldr	s14, [pc, #80]	@ 8000740 <sensor_calculate_steering_adjustment+0x70>
+ 80006f2:	ee67 7a87 	vmul.f32	s15, s15, s14
+ 80006f6:	edc7 7a03 	vstr	s15, [r7, #12]
+
+    float raw_adjustment = p_term + d_term;
+ 80006fa:	ed97 7a04 	vldr	s14, [r7, #16]
+ 80006fe:	edd7 7a03 	vldr	s15, [r7, #12]
+ 8000702:	ee77 7a27 	vadd.f32	s15, s14, s15
+ 8000706:	edc7 7a02 	vstr	s15, [r7, #8]
+
+    float adjustment = clamp_float(
+ 800070a:	ed9f 1a0e 	vldr	s2, [pc, #56]	@ 8000744 <sensor_calculate_steering_adjustment+0x74>
+ 800070e:	eddf 0a0e 	vldr	s1, [pc, #56]	@ 8000748 <sensor_calculate_steering_adjustment+0x78>
+ 8000712:	ed97 0a02 	vldr	s0, [r7, #8]
+ 8000716:	f7ff ff37 	bl	8000588 <clamp_float>
+ 800071a:	ed87 0a01 	vstr	s0, [r7, #4]
+        raw_adjustment,
+        -STEERING_ADJUST_LIMIT,
+        STEERING_ADJUST_LIMIT
+    );
+
+    sensor.LastSteeringError = error;
+ 800071e:	4a07      	ldr	r2, [pc, #28]	@ (800073c <sensor_calculate_steering_adjustment+0x6c>)
+ 8000720:	697b      	ldr	r3, [r7, #20]
+ 8000722:	6013      	str	r3, [r2, #0]
+    sensor.SteeringAdjustment = adjustment;
+ 8000724:	4a05      	ldr	r2, [pc, #20]	@ (800073c <sensor_calculate_steering_adjustment+0x6c>)
+ 8000726:	687b      	ldr	r3, [r7, #4]
+ 8000728:	60d3      	str	r3, [r2, #12]
+
+    return adjustment;
+ 800072a:	687b      	ldr	r3, [r7, #4]
+ 800072c:	ee07 3a90 	vmov	s15, r3
+}
+ 8000730:	eeb0 0a67 	vmov.f32	s0, s15
+ 8000734:	3718      	adds	r7, #24
+ 8000736:	46bd      	mov	sp, r7
+ 8000738:	bd80      	pop	{r7, pc}
+ 800073a:	bf00      	nop
+ 800073c:	20000078 	.word	0x20000078
+ 8000740:	00000000 	.word	0x00000000
+ 8000744:	42c80000 	.word	0x42c80000
+ 8000748:	c2c80000 	.word	0xc2c80000
+
+0800074c <sensor_update>:
+        }
+    }
+}
+
+void sensor_update(void)
+{
+ 800074c:	b580      	push	{r7, lr}
+ 800074e:	ed2d 8b02 	vpush	{d8}
+ 8000752:	b08c      	sub	sp, #48	@ 0x30
+ 8000754:	af00      	add	r7, sp, #0
+    if (!sensor.Active) {
+ 8000756:	4bb1      	ldr	r3, [pc, #708]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000758:	791b      	ldrb	r3, [r3, #4]
+ 800075a:	b2db      	uxtb	r3, r3
+ 800075c:	f083 0301 	eor.w	r3, r3, #1
+ 8000760:	b2db      	uxtb	r3, r3
+ 8000762:	2b00      	cmp	r3, #0
+ 8000764:	d008      	beq.n	8000778 <sensor_update+0x2c>
+        sensor.CrossTrackError = 0.0f;
+ 8000766:	4bad      	ldr	r3, [pc, #692]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000768:	f04f 0200 	mov.w	r2, #0
+ 800076c:	609a      	str	r2, [r3, #8]
+        sensor.SteeringAdjustment = 0.0f;
+ 800076e:	4bab      	ldr	r3, [pc, #684]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000770:	f04f 0200 	mov.w	r2, #0
+ 8000774:	60da      	str	r2, [r3, #12]
+        return;
+ 8000776:	e170      	b.n	8000a5a <sensor_update+0x30e>
+    }
+
+    /* 1. Đọc ADC thô */
+    int raw_lss = adc_get_L();
+ 8000778:	f7ff fe8c 	bl	8000494 <adc_get_L>
+ 800077c:	4603      	mov	r3, r0
+ 800077e:	62bb      	str	r3, [r7, #40]	@ 0x28
+    int raw_rss = adc_get_R();
+ 8000780:	f7ff fe94 	bl	80004ac <adc_get_R>
+ 8000784:	4603      	mov	r3, r0
+ 8000786:	627b      	str	r3, [r7, #36]	@ 0x24
+    int raw_lfs = adc_get_FL();
+ 8000788:	f7ff fe78 	bl	800047c <adc_get_FL>
+ 800078c:	4603      	mov	r3, r0
+ 800078e:	623b      	str	r3, [r7, #32]
+    int raw_rfs = adc_get_FR();
+ 8000790:	f7ff fe98 	bl	80004c4 <adc_get_FR>
+ 8000794:	4603      	mov	r3, r0
+ 8000796:	61fb      	str	r3, [r7, #28]
+
+    /* 2. Đổi ADC sang khoảng cách */
+    int new_lss = (int)(
+        sensor.scale_lss / safe_sqrt_adc(raw_lss)
+ 8000798:	4ba0      	ldr	r3, [pc, #640]	@ (8000a1c <sensor_update+0x2d0>)
+ 800079a:	ed93 8a0b 	vldr	s16, [r3, #44]	@ 0x2c
+ 800079e:	6ab8      	ldr	r0, [r7, #40]	@ 0x28
+ 80007a0:	f7ff ff1b 	bl	80005da <safe_sqrt_adc>
+ 80007a4:	eeb0 7a40 	vmov.f32	s14, s0
+ 80007a8:	eec8 7a07 	vdiv.f32	s15, s16, s14
+    int new_lss = (int)(
+ 80007ac:	eefd 7ae7 	vcvt.s32.f32	s15, s15
+ 80007b0:	ee17 3a90 	vmov	r3, s15
+ 80007b4:	61bb      	str	r3, [r7, #24]
+    );
+
+    int new_rss = (int)(
+        sensor.scale_rss / safe_sqrt_adc(raw_rss)
+ 80007b6:	4b99      	ldr	r3, [pc, #612]	@ (8000a1c <sensor_update+0x2d0>)
+ 80007b8:	ed93 8a0c 	vldr	s16, [r3, #48]	@ 0x30
+ 80007bc:	6a78      	ldr	r0, [r7, #36]	@ 0x24
+ 80007be:	f7ff ff0c 	bl	80005da <safe_sqrt_adc>
+ 80007c2:	eeb0 7a40 	vmov.f32	s14, s0
+ 80007c6:	eec8 7a07 	vdiv.f32	s15, s16, s14
+    int new_rss = (int)(
+ 80007ca:	eefd 7ae7 	vcvt.s32.f32	s15, s15
+ 80007ce:	ee17 3a90 	vmov	r3, s15
+ 80007d2:	617b      	str	r3, [r7, #20]
+    );
+
+    int new_lfs = (int)(
+        sensor.scale_lfs / safe_sqrt_adc(raw_lfs)
+ 80007d4:	4b91      	ldr	r3, [pc, #580]	@ (8000a1c <sensor_update+0x2d0>)
+ 80007d6:	ed93 8a0d 	vldr	s16, [r3, #52]	@ 0x34
+ 80007da:	6a38      	ldr	r0, [r7, #32]
+ 80007dc:	f7ff fefd 	bl	80005da <safe_sqrt_adc>
+ 80007e0:	eeb0 7a40 	vmov.f32	s14, s0
+ 80007e4:	eec8 7a07 	vdiv.f32	s15, s16, s14
+    int new_lfs = (int)(
+ 80007e8:	eefd 7ae7 	vcvt.s32.f32	s15, s15
+ 80007ec:	ee17 3a90 	vmov	r3, s15
+ 80007f0:	613b      	str	r3, [r7, #16]
+    );
+
+    int new_rfs = (int)(
+        sensor.scale_rfs / safe_sqrt_adc(raw_rfs)
+ 80007f2:	4b8a      	ldr	r3, [pc, #552]	@ (8000a1c <sensor_update+0x2d0>)
+ 80007f4:	ed93 8a0e 	vldr	s16, [r3, #56]	@ 0x38
+ 80007f8:	69f8      	ldr	r0, [r7, #28]
+ 80007fa:	f7ff feee 	bl	80005da <safe_sqrt_adc>
+ 80007fe:	eeb0 7a40 	vmov.f32	s14, s0
+ 8000802:	eec8 7a07 	vdiv.f32	s15, s16, s14
+    int new_rfs = (int)(
+ 8000806:	eefd 7ae7 	vcvt.s32.f32	s15, s15
+ 800080a:	ee17 3a90 	vmov	r3, s15
+ 800080e:	60fb      	str	r3, [r7, #12]
+    );
+
+    /* 3. Khởi tạo bộ lọc bằng mẫu đầu tiên */
+    if (!sensor.filter_initialized) {
+ 8000810:	4b82      	ldr	r3, [pc, #520]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000812:	f893 303d 	ldrb.w	r3, [r3, #61]	@ 0x3d
+ 8000816:	f083 0301 	eor.w	r3, r3, #1
+ 800081a:	b2db      	uxtb	r3, r3
+ 800081c:	2b00      	cmp	r3, #0
+ 800081e:	d010      	beq.n	8000842 <sensor_update+0xf6>
+        sensor.lss_val = new_lss;
+ 8000820:	4a7e      	ldr	r2, [pc, #504]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000822:	69bb      	ldr	r3, [r7, #24]
+ 8000824:	61d3      	str	r3, [r2, #28]
+        sensor.rss_val = new_rss;
+ 8000826:	4a7d      	ldr	r2, [pc, #500]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000828:	697b      	ldr	r3, [r7, #20]
+ 800082a:	6213      	str	r3, [r2, #32]
+        sensor.lfs_val = new_lfs;
+ 800082c:	4a7b      	ldr	r2, [pc, #492]	@ (8000a1c <sensor_update+0x2d0>)
+ 800082e:	693b      	ldr	r3, [r7, #16]
+ 8000830:	6193      	str	r3, [r2, #24]
+        sensor.rfs_val = new_rfs;
+ 8000832:	4a7a      	ldr	r2, [pc, #488]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000834:	68fb      	ldr	r3, [r7, #12]
+ 8000836:	6253      	str	r3, [r2, #36]	@ 0x24
+        sensor.filter_initialized = true;
+ 8000838:	4b78      	ldr	r3, [pc, #480]	@ (8000a1c <sensor_update+0x2d0>)
+ 800083a:	2201      	movs	r2, #1
+ 800083c:	f883 203d 	strb.w	r2, [r3, #61]	@ 0x3d
+ 8000840:	e047      	b.n	80008d2 <sensor_update+0x186>
+    } else {
+        /* EMA: 70% giá trị cũ, 30% giá trị mới */
+        sensor.lss_val =
+            (sensor.lss_val * 7 + new_lss * 3) / 10;
+ 8000842:	4b76      	ldr	r3, [pc, #472]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000844:	69da      	ldr	r2, [r3, #28]
+ 8000846:	4613      	mov	r3, r2
+ 8000848:	00db      	lsls	r3, r3, #3
+ 800084a:	1a99      	subs	r1, r3, r2
+ 800084c:	69ba      	ldr	r2, [r7, #24]
+ 800084e:	4613      	mov	r3, r2
+ 8000850:	005b      	lsls	r3, r3, #1
+ 8000852:	4413      	add	r3, r2
+ 8000854:	440b      	add	r3, r1
+ 8000856:	4a72      	ldr	r2, [pc, #456]	@ (8000a20 <sensor_update+0x2d4>)
+ 8000858:	fb82 1203 	smull	r1, r2, r2, r3
+ 800085c:	1092      	asrs	r2, r2, #2
+ 800085e:	17db      	asrs	r3, r3, #31
+ 8000860:	1ad3      	subs	r3, r2, r3
+        sensor.lss_val =
+ 8000862:	4a6e      	ldr	r2, [pc, #440]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000864:	61d3      	str	r3, [r2, #28]
+
+        sensor.rss_val =
+            (sensor.rss_val * 7 + new_rss * 3) / 10;
+ 8000866:	4b6d      	ldr	r3, [pc, #436]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000868:	6a1a      	ldr	r2, [r3, #32]
+ 800086a:	4613      	mov	r3, r2
+ 800086c:	00db      	lsls	r3, r3, #3
+ 800086e:	1a99      	subs	r1, r3, r2
+ 8000870:	697a      	ldr	r2, [r7, #20]
+ 8000872:	4613      	mov	r3, r2
+ 8000874:	005b      	lsls	r3, r3, #1
+ 8000876:	4413      	add	r3, r2
+ 8000878:	440b      	add	r3, r1
+ 800087a:	4a69      	ldr	r2, [pc, #420]	@ (8000a20 <sensor_update+0x2d4>)
+ 800087c:	fb82 1203 	smull	r1, r2, r2, r3
+ 8000880:	1092      	asrs	r2, r2, #2
+ 8000882:	17db      	asrs	r3, r3, #31
+ 8000884:	1ad3      	subs	r3, r2, r3
+        sensor.rss_val =
+ 8000886:	4a65      	ldr	r2, [pc, #404]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000888:	6213      	str	r3, [r2, #32]
+
+        sensor.lfs_val =
+            (sensor.lfs_val * 7 + new_lfs * 3) / 10;
+ 800088a:	4b64      	ldr	r3, [pc, #400]	@ (8000a1c <sensor_update+0x2d0>)
+ 800088c:	699a      	ldr	r2, [r3, #24]
+ 800088e:	4613      	mov	r3, r2
+ 8000890:	00db      	lsls	r3, r3, #3
+ 8000892:	1a99      	subs	r1, r3, r2
+ 8000894:	693a      	ldr	r2, [r7, #16]
+ 8000896:	4613      	mov	r3, r2
+ 8000898:	005b      	lsls	r3, r3, #1
+ 800089a:	4413      	add	r3, r2
+ 800089c:	440b      	add	r3, r1
+ 800089e:	4a60      	ldr	r2, [pc, #384]	@ (8000a20 <sensor_update+0x2d4>)
+ 80008a0:	fb82 1203 	smull	r1, r2, r2, r3
+ 80008a4:	1092      	asrs	r2, r2, #2
+ 80008a6:	17db      	asrs	r3, r3, #31
+ 80008a8:	1ad3      	subs	r3, r2, r3
+        sensor.lfs_val =
+ 80008aa:	4a5c      	ldr	r2, [pc, #368]	@ (8000a1c <sensor_update+0x2d0>)
+ 80008ac:	6193      	str	r3, [r2, #24]
+
+        sensor.rfs_val =
+            (sensor.rfs_val * 7 + new_rfs * 3) / 10;
+ 80008ae:	4b5b      	ldr	r3, [pc, #364]	@ (8000a1c <sensor_update+0x2d0>)
+ 80008b0:	6a5a      	ldr	r2, [r3, #36]	@ 0x24
+ 80008b2:	4613      	mov	r3, r2
+ 80008b4:	00db      	lsls	r3, r3, #3
+ 80008b6:	1a99      	subs	r1, r3, r2
+ 80008b8:	68fa      	ldr	r2, [r7, #12]
+ 80008ba:	4613      	mov	r3, r2
+ 80008bc:	005b      	lsls	r3, r3, #1
+ 80008be:	4413      	add	r3, r2
+ 80008c0:	440b      	add	r3, r1
+ 80008c2:	4a57      	ldr	r2, [pc, #348]	@ (8000a20 <sensor_update+0x2d4>)
+ 80008c4:	fb82 1203 	smull	r1, r2, r2, r3
+ 80008c8:	1092      	asrs	r2, r2, #2
+ 80008ca:	17db      	asrs	r3, r3, #31
+ 80008cc:	1ad3      	subs	r3, r2, r3
+        sensor.rfs_val =
+ 80008ce:	4a53      	ldr	r2, [pc, #332]	@ (8000a1c <sensor_update+0x2d0>)
+ 80008d0:	6253      	str	r3, [r2, #36]	@ 0x24
+    }
+
+    /* 4. Phát hiện tường */
+    sensor.SeeLeftWall =
+        (sensor.lss_val < LEFT_THRESHOLD);
+ 80008d2:	4b52      	ldr	r3, [pc, #328]	@ (8000a1c <sensor_update+0x2d0>)
+ 80008d4:	69db      	ldr	r3, [r3, #28]
+ 80008d6:	2b4f      	cmp	r3, #79	@ 0x4f
+ 80008d8:	bfd4      	ite	le
+ 80008da:	2301      	movle	r3, #1
+ 80008dc:	2300      	movgt	r3, #0
+ 80008de:	b2da      	uxtb	r2, r3
+    sensor.SeeLeftWall =
+ 80008e0:	4b4e      	ldr	r3, [pc, #312]	@ (8000a1c <sensor_update+0x2d0>)
+ 80008e2:	f883 2029 	strb.w	r2, [r3, #41]	@ 0x29
+
+    sensor.SeeRightWall =
+        (sensor.rss_val < RIGHT_THRESHOLD);
+ 80008e6:	4b4d      	ldr	r3, [pc, #308]	@ (8000a1c <sensor_update+0x2d0>)
+ 80008e8:	6a1b      	ldr	r3, [r3, #32]
+ 80008ea:	2b4f      	cmp	r3, #79	@ 0x4f
+ 80008ec:	bfd4      	ite	le
+ 80008ee:	2301      	movle	r3, #1
+ 80008f0:	2300      	movgt	r3, #0
+ 80008f2:	b2da      	uxtb	r2, r3
+    sensor.SeeRightWall =
+ 80008f4:	4b49      	ldr	r3, [pc, #292]	@ (8000a1c <sensor_update+0x2d0>)
+ 80008f6:	f883 202a 	strb.w	r2, [r3, #42]	@ 0x2a
+
+    sensor.FrontSum =
+        sensor.lfs_val + sensor.rfs_val;
+ 80008fa:	4b48      	ldr	r3, [pc, #288]	@ (8000a1c <sensor_update+0x2d0>)
+ 80008fc:	699a      	ldr	r2, [r3, #24]
+ 80008fe:	4b47      	ldr	r3, [pc, #284]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000900:	6a5b      	ldr	r3, [r3, #36]	@ 0x24
+ 8000902:	4413      	add	r3, r2
+    sensor.FrontSum =
+ 8000904:	4a45      	ldr	r2, [pc, #276]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000906:	6113      	str	r3, [r2, #16]
+
+    sensor.FrontDiff =
+        sensor.lfs_val - sensor.rfs_val;
+ 8000908:	4b44      	ldr	r3, [pc, #272]	@ (8000a1c <sensor_update+0x2d0>)
+ 800090a:	699a      	ldr	r2, [r3, #24]
+ 800090c:	4b43      	ldr	r3, [pc, #268]	@ (8000a1c <sensor_update+0x2d0>)
+ 800090e:	6a5b      	ldr	r3, [r3, #36]	@ 0x24
+ 8000910:	1ad3      	subs	r3, r2, r3
+    sensor.FrontDiff =
+ 8000912:	4a42      	ldr	r2, [pc, #264]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000914:	6153      	str	r3, [r2, #20]
+
+    sensor.SeeFrontWall =
+        ((float)sensor.FrontSum / 2.0f < FRONT_THRESHOLD);
+ 8000916:	4b41      	ldr	r3, [pc, #260]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000918:	691b      	ldr	r3, [r3, #16]
+ 800091a:	ee07 3a90 	vmov	s15, r3
+ 800091e:	eeb8 7ae7 	vcvt.f32.s32	s14, s15
+ 8000922:	eef0 6a00 	vmov.f32	s13, #0	@ 0x40000000  2.0
+ 8000926:	eec7 7a26 	vdiv.f32	s15, s14, s13
+ 800092a:	ed9f 7a3e 	vldr	s14, [pc, #248]	@ 8000a24 <sensor_update+0x2d8>
+ 800092e:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 8000932:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8000936:	bf4c      	ite	mi
+ 8000938:	2301      	movmi	r3, #1
+ 800093a:	2300      	movpl	r3, #0
+ 800093c:	b2da      	uxtb	r2, r3
+    sensor.SeeFrontWall =
+ 800093e:	4b37      	ldr	r3, [pc, #220]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000940:	f883 2028 	strb.w	r2, [r3, #40]	@ 0x28
+
+    /* 5. Tính sai số bám tường */
+    float error = 0.0f;
+ 8000944:	f04f 0300 	mov.w	r3, #0
+ 8000948:	62fb      	str	r3, [r7, #44]	@ 0x2c
+
+    float right_error =
+        WALL_TARGET_R - (float)sensor.rss_val;
+ 800094a:	4b34      	ldr	r3, [pc, #208]	@ (8000a1c <sensor_update+0x2d0>)
+ 800094c:	6a1b      	ldr	r3, [r3, #32]
+ 800094e:	ee07 3a90 	vmov	s15, r3
+ 8000952:	eef8 7ae7 	vcvt.f32.s32	s15, s15
+    float right_error =
+ 8000956:	ed9f 7a34 	vldr	s14, [pc, #208]	@ 8000a28 <sensor_update+0x2dc>
+ 800095a:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 800095e:	edc7 7a02 	vstr	s15, [r7, #8]
+
+    float left_error =
+        WALL_TARGET_L - (float)sensor.lss_val;
+ 8000962:	4b2e      	ldr	r3, [pc, #184]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000964:	69db      	ldr	r3, [r3, #28]
+ 8000966:	ee07 3a90 	vmov	s15, r3
+ 800096a:	eef8 7ae7 	vcvt.f32.s32	s15, s15
+    float left_error =
+ 800096e:	ed9f 7a2e 	vldr	s14, [pc, #184]	@ 8000a28 <sensor_update+0x2dc>
+ 8000972:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 8000976:	edc7 7a01 	vstr	s15, [r7, #4]
+
+    switch (sensor.steering_mode) {
+ 800097a:	4b28      	ldr	r3, [pc, #160]	@ (8000a1c <sensor_update+0x2d0>)
+ 800097c:	f893 303c 	ldrb.w	r3, [r3, #60]	@ 0x3c
+ 8000980:	2b02      	cmp	r3, #2
+ 8000982:	d040      	beq.n	8000a06 <sensor_update+0x2ba>
+ 8000984:	2b02      	cmp	r3, #2
+ 8000986:	dc45      	bgt.n	8000a14 <sensor_update+0x2c8>
+ 8000988:	2b00      	cmp	r3, #0
+ 800098a:	d002      	beq.n	8000992 <sensor_update+0x246>
+ 800098c:	2b01      	cmp	r3, #1
+ 800098e:	d031      	beq.n	80009f4 <sensor_update+0x2a8>
+ 8000990:	e040      	b.n	8000a14 <sensor_update+0x2c8>
+        case STEER_NORMAL:
+            if (sensor.SeeLeftWall && sensor.SeeRightWall) {
+ 8000992:	4b22      	ldr	r3, [pc, #136]	@ (8000a1c <sensor_update+0x2d0>)
+ 8000994:	f893 3029 	ldrb.w	r3, [r3, #41]	@ 0x29
+ 8000998:	b2db      	uxtb	r3, r3
+ 800099a:	2b00      	cmp	r3, #0
+ 800099c:	d00e      	beq.n	80009bc <sensor_update+0x270>
+ 800099e:	4b1f      	ldr	r3, [pc, #124]	@ (8000a1c <sensor_update+0x2d0>)
+ 80009a0:	f893 302a 	ldrb.w	r3, [r3, #42]	@ 0x2a
+ 80009a4:	b2db      	uxtb	r3, r3
+ 80009a6:	2b00      	cmp	r3, #0
+ 80009a8:	d008      	beq.n	80009bc <sensor_update+0x270>
+                error = -left_error + right_error;
+ 80009aa:	ed97 7a02 	vldr	s14, [r7, #8]
+ 80009ae:	edd7 7a01 	vldr	s15, [r7, #4]
+ 80009b2:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 80009b6:	edc7 7a0b 	vstr	s15, [r7, #44]	@ 0x2c
+            } else if (sensor.SeeLeftWall) {
+                error = -2.0f * left_error;
+            } else if (sensor.SeeRightWall) {
+                error = 2.0f * right_error;
+            }
+            break;
+ 80009ba:	e037      	b.n	8000a2c <sensor_update+0x2e0>
+            } else if (sensor.SeeLeftWall) {
+ 80009bc:	4b17      	ldr	r3, [pc, #92]	@ (8000a1c <sensor_update+0x2d0>)
+ 80009be:	f893 3029 	ldrb.w	r3, [r3, #41]	@ 0x29
+ 80009c2:	b2db      	uxtb	r3, r3
+ 80009c4:	2b00      	cmp	r3, #0
+ 80009c6:	d008      	beq.n	80009da <sensor_update+0x28e>
+                error = -2.0f * left_error;
+ 80009c8:	edd7 7a01 	vldr	s15, [r7, #4]
+ 80009cc:	eeb8 7a00 	vmov.f32	s14, #128	@ 0xc0000000 -2.0
+ 80009d0:	ee67 7a87 	vmul.f32	s15, s15, s14
+ 80009d4:	edc7 7a0b 	vstr	s15, [r7, #44]	@ 0x2c
+            break;
+ 80009d8:	e028      	b.n	8000a2c <sensor_update+0x2e0>
+            } else if (sensor.SeeRightWall) {
+ 80009da:	4b10      	ldr	r3, [pc, #64]	@ (8000a1c <sensor_update+0x2d0>)
+ 80009dc:	f893 302a 	ldrb.w	r3, [r3, #42]	@ 0x2a
+ 80009e0:	b2db      	uxtb	r3, r3
+ 80009e2:	2b00      	cmp	r3, #0
+ 80009e4:	d022      	beq.n	8000a2c <sensor_update+0x2e0>
+                error = 2.0f * right_error;
+ 80009e6:	edd7 7a02 	vldr	s15, [r7, #8]
+ 80009ea:	ee77 7aa7 	vadd.f32	s15, s15, s15
+ 80009ee:	edc7 7a0b 	vstr	s15, [r7, #44]	@ 0x2c
+            break;
+ 80009f2:	e01b      	b.n	8000a2c <sensor_update+0x2e0>
+
+        case STEER_LEFT_WALL:
+            error = -2.0f * left_error;
+ 80009f4:	edd7 7a01 	vldr	s15, [r7, #4]
+ 80009f8:	eeb8 7a00 	vmov.f32	s14, #128	@ 0xc0000000 -2.0
+ 80009fc:	ee67 7a87 	vmul.f32	s15, s15, s14
+ 8000a00:	edc7 7a0b 	vstr	s15, [r7, #44]	@ 0x2c
+            break;
+ 8000a04:	e013      	b.n	8000a2e <sensor_update+0x2e2>
+
+        case STEER_RIGHT_WALL:
+            error = 2.0f * right_error;
+ 8000a06:	edd7 7a02 	vldr	s15, [r7, #8]
+ 8000a0a:	ee77 7aa7 	vadd.f32	s15, s15, s15
+ 8000a0e:	edc7 7a0b 	vstr	s15, [r7, #44]	@ 0x2c
+            break;
+ 8000a12:	e00c      	b.n	8000a2e <sensor_update+0x2e2>
+
+        case STEERING_OFF:
+        default:
+            error = 0.0f;
+ 8000a14:	f04f 0300 	mov.w	r3, #0
+ 8000a18:	62fb      	str	r3, [r7, #44]	@ 0x2c
+            break;
+ 8000a1a:	e008      	b.n	8000a2e <sensor_update+0x2e2>
+ 8000a1c:	20000078 	.word	0x20000078
+ 8000a20:	66666667 	.word	0x66666667
+ 8000a24:	42a00000 	.word	0x42a00000
+ 8000a28:	42340000 	.word	0x42340000
+            break;
+ 8000a2c:	bf00      	nop
+    }
+
+    /* Giữ nguyên điều kiện chống kẹt mũi từ code gốc */
+    if (sensor.FrontSum < FRONT_WALL_RELIABILITY_LIMIT) {
+ 8000a2e:	4b0d      	ldr	r3, [pc, #52]	@ (8000a64 <sensor_update+0x318>)
+ 8000a30:	691b      	ldr	r3, [r3, #16]
+ 8000a32:	2b63      	cmp	r3, #99	@ 0x63
+ 8000a34:	dc02      	bgt.n	8000a3c <sensor_update+0x2f0>
+        error = 0.0f;
+ 8000a36:	f04f 0300 	mov.w	r3, #0
+ 8000a3a:	62fb      	str	r3, [r7, #44]	@ 0x2c
+    }
+
+    sensor.CrossTrackError = clamp_float(error, -15.0f, 15.0f);
+ 8000a3c:	eeb2 1a0e 	vmov.f32	s2, #46	@ 0x41700000  15.0
+ 8000a40:	eefa 0a0e 	vmov.f32	s1, #174	@ 0xc1700000 -15.0
+ 8000a44:	ed97 0a0b 	vldr	s0, [r7, #44]	@ 0x2c
+ 8000a48:	f7ff fd9e 	bl	8000588 <clamp_float>
+ 8000a4c:	eef0 7a40 	vmov.f32	s15, s0
+ 8000a50:	4b04      	ldr	r3, [pc, #16]	@ (8000a64 <sensor_update+0x318>)
+ 8000a52:	edc3 7a02 	vstr	s15, [r3, #8]
+
+    sensor_calculate_steering_adjustment();
+ 8000a56:	f7ff fe3b 	bl	80006d0 <sensor_calculate_steering_adjustment>
+}
+ 8000a5a:	3730      	adds	r7, #48	@ 0x30
+ 8000a5c:	46bd      	mov	sp, r7
+ 8000a5e:	ecbd 8b02 	vpop	{d8}
+ 8000a62:	bd80      	pop	{r7, pc}
+ 8000a64:	20000078 	.word	0x20000078
+
+08000a68 <IR_Update>:
+
+    return choice;
+}
+
+void IR_Update(void)
+{
+ 8000a68:	b580      	push	{r7, lr}
+ 8000a6a:	af00      	add	r7, sp, #0
+    adc_update();
+ 8000a6c:	f7ff fc88 	bl	8000380 <adc_update>
+    sensor_update();
+ 8000a70:	f7ff fe6c 	bl	800074c <sensor_update>
+}
+ 8000a74:	bf00      	nop
+ 8000a76:	bd80      	pop	{r7, pc}
+
+08000a78 <Get_Steering_Feedback>:
+
+float Get_Steering_Feedback(void)
+{
+ 8000a78:	b580      	push	{r7, lr}
+ 8000a7a:	af00      	add	r7, sp, #0
+    return sensor_get_steering_feedback();
+ 8000a7c:	f7ff fe1a 	bl	80006b4 <sensor_get_steering_feedback>
+ 8000a80:	eef0 7a40 	vmov.f32	s15, s0
+}
+ 8000a84:	eeb0 0a67 	vmov.f32	s0, s15
+ 8000a88:	bd80      	pop	{r7, pc}
+	...
+
+08000a8c <main>:
+volatile int distance_L  = 0;
+volatile int distance_R  = 0;
+volatile int distance_FR = 0;
+
+int main(void)
+{
+ 8000a8c:	b580      	push	{r7, lr}
+ 8000a8e:	af00      	add	r7, sp, #0
+    /* Khởi tạo GPIO và ADC bằng thanh ghi */
+    adc_begin();
+ 8000a90:	f7ff fbdc 	bl	800024c <adc_begin>
+    sensor_init();
+ 8000a94:	f7ff fdbc 	bl	8000610 <sensor_init>
+
+    /* Cấu hình giao diện LED và nút nhấn */
+    UI_Init();
+ 8000a98:	f000 ff08 	bl	80018ac <UI_Init>
+
+
+    while (1)
+    {
+        adc_update();
+ 8000a9c:	f7ff fc70 	bl	8000380 <adc_update>
+        sensor_update();
+ 8000aa0:	f7ff fe54 	bl	800074c <sensor_update>
+
+        /* IR_FL -> LED1 */
+        if (sensor.lfs_val < 100)
+ 8000aa4:	4b18      	ldr	r3, [pc, #96]	@ (8000b08 <main+0x7c>)
+ 8000aa6:	699b      	ldr	r3, [r3, #24]
+ 8000aa8:	2b63      	cmp	r3, #99	@ 0x63
+ 8000aaa:	dc03      	bgt.n	8000ab4 <main+0x28>
+            LED1_ON();
+ 8000aac:	4b17      	ldr	r3, [pc, #92]	@ (8000b0c <main+0x80>)
+ 8000aae:	2204      	movs	r2, #4
+ 8000ab0:	619a      	str	r2, [r3, #24]
+ 8000ab2:	e003      	b.n	8000abc <main+0x30>
+        else
+            LED1_OFF();
+ 8000ab4:	4b15      	ldr	r3, [pc, #84]	@ (8000b0c <main+0x80>)
+ 8000ab6:	f44f 2280 	mov.w	r2, #262144	@ 0x40000
+ 8000aba:	619a      	str	r2, [r3, #24]
+
+        /* IR_L -> LED2 */
+        if (sensor.lss_val < 100)
+ 8000abc:	4b12      	ldr	r3, [pc, #72]	@ (8000b08 <main+0x7c>)
+ 8000abe:	69db      	ldr	r3, [r3, #28]
+ 8000ac0:	2b63      	cmp	r3, #99	@ 0x63
+ 8000ac2:	dc03      	bgt.n	8000acc <main+0x40>
+            LED2_ON();
+ 8000ac4:	4b11      	ldr	r3, [pc, #68]	@ (8000b0c <main+0x80>)
+ 8000ac6:	2202      	movs	r2, #2
+ 8000ac8:	619a      	str	r2, [r3, #24]
+ 8000aca:	e003      	b.n	8000ad4 <main+0x48>
+        else
+            LED2_OFF();
+ 8000acc:	4b0f      	ldr	r3, [pc, #60]	@ (8000b0c <main+0x80>)
+ 8000ace:	f44f 3200 	mov.w	r2, #131072	@ 0x20000
+ 8000ad2:	619a      	str	r2, [r3, #24]
+
+        /* IR_R -> LED3 */
+        if (sensor.rss_val < 100)
+ 8000ad4:	4b0c      	ldr	r3, [pc, #48]	@ (8000b08 <main+0x7c>)
+ 8000ad6:	6a1b      	ldr	r3, [r3, #32]
+ 8000ad8:	2b63      	cmp	r3, #99	@ 0x63
+ 8000ada:	dc03      	bgt.n	8000ae4 <main+0x58>
+            LED3_ON();
+ 8000adc:	4b0b      	ldr	r3, [pc, #44]	@ (8000b0c <main+0x80>)
+ 8000ade:	2201      	movs	r2, #1
+ 8000ae0:	619a      	str	r2, [r3, #24]
+ 8000ae2:	e003      	b.n	8000aec <main+0x60>
+        else
+            LED3_OFF();
+ 8000ae4:	4b09      	ldr	r3, [pc, #36]	@ (8000b0c <main+0x80>)
+ 8000ae6:	f44f 3280 	mov.w	r2, #65536	@ 0x10000
+ 8000aea:	619a      	str	r2, [r3, #24]
+
+        /* IR_FR -> LED4 */
+        if (sensor.rfs_val < 100)
+ 8000aec:	4b06      	ldr	r3, [pc, #24]	@ (8000b08 <main+0x7c>)
+ 8000aee:	6a5b      	ldr	r3, [r3, #36]	@ 0x24
+ 8000af0:	2b63      	cmp	r3, #99	@ 0x63
+ 8000af2:	dc03      	bgt.n	8000afc <main+0x70>
+            LED4_ON();
+ 8000af4:	4b06      	ldr	r3, [pc, #24]	@ (8000b10 <main+0x84>)
+ 8000af6:	2280      	movs	r2, #128	@ 0x80
+ 8000af8:	619a      	str	r2, [r3, #24]
+ 8000afa:	e7cf      	b.n	8000a9c <main+0x10>
+        else
+            LED4_OFF();
+ 8000afc:	4b04      	ldr	r3, [pc, #16]	@ (8000b10 <main+0x84>)
+ 8000afe:	f44f 0200 	mov.w	r2, #8388608	@ 0x800000
+ 8000b02:	619a      	str	r2, [r3, #24]
+        adc_update();
+ 8000b04:	e7ca      	b.n	8000a9c <main+0x10>
+ 8000b06:	bf00      	nop
+ 8000b08:	20000078 	.word	0x20000078
+ 8000b0c:	40020400 	.word	0x40020400
+ 8000b10:	40020000 	.word	0x40020000
+
+08000b14 <PID_Compute>:
+    pid->i_max = i_max;
+    pid->integral = 0.0f;
+    pid->prev_meas = 0.0f;
+}
+
+static float PID_Compute(PID_t *pid, float error, float measured, float dt) {
+ 8000b14:	b480      	push	{r7}
+ 8000b16:	b087      	sub	sp, #28
+ 8000b18:	af00      	add	r7, sp, #0
+ 8000b1a:	60f8      	str	r0, [r7, #12]
+ 8000b1c:	ed87 0a02 	vstr	s0, [r7, #8]
+ 8000b20:	edc7 0a01 	vstr	s1, [r7, #4]
+ 8000b24:	ed87 1a00 	vstr	s2, [r7]
+    // 1. Tích phân chống bão hòa (Anti-windup)
+    pid->integral += error * dt;
+ 8000b28:	68fb      	ldr	r3, [r7, #12]
+ 8000b2a:	ed93 7a04 	vldr	s14, [r3, #16]
+ 8000b2e:	edd7 6a02 	vldr	s13, [r7, #8]
+ 8000b32:	edd7 7a00 	vldr	s15, [r7]
+ 8000b36:	ee66 7aa7 	vmul.f32	s15, s13, s15
+ 8000b3a:	ee77 7a27 	vadd.f32	s15, s14, s15
+ 8000b3e:	68fb      	ldr	r3, [r7, #12]
+ 8000b40:	edc3 7a04 	vstr	s15, [r3, #16]
+    if (pid->integral > pid->i_max)  pid->integral = pid->i_max;
+ 8000b44:	68fb      	ldr	r3, [r7, #12]
+ 8000b46:	ed93 7a04 	vldr	s14, [r3, #16]
+ 8000b4a:	68fb      	ldr	r3, [r7, #12]
+ 8000b4c:	edd3 7a08 	vldr	s15, [r3, #32]
+ 8000b50:	eeb4 7ae7 	vcmpe.f32	s14, s15
+ 8000b54:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8000b58:	dd03      	ble.n	8000b62 <PID_Compute+0x4e>
+ 8000b5a:	68fb      	ldr	r3, [r7, #12]
+ 8000b5c:	6a1a      	ldr	r2, [r3, #32]
+ 8000b5e:	68fb      	ldr	r3, [r7, #12]
+ 8000b60:	611a      	str	r2, [r3, #16]
+    if (pid->integral < -pid->i_max) pid->integral = -pid->i_max;
+ 8000b62:	68fb      	ldr	r3, [r7, #12]
+ 8000b64:	ed93 7a04 	vldr	s14, [r3, #16]
+ 8000b68:	68fb      	ldr	r3, [r7, #12]
+ 8000b6a:	edd3 7a08 	vldr	s15, [r3, #32]
+ 8000b6e:	eef1 7a67 	vneg.f32	s15, s15
+ 8000b72:	eeb4 7ae7 	vcmpe.f32	s14, s15
+ 8000b76:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8000b7a:	d507      	bpl.n	8000b8c <PID_Compute+0x78>
+ 8000b7c:	68fb      	ldr	r3, [r7, #12]
+ 8000b7e:	edd3 7a08 	vldr	s15, [r3, #32]
+ 8000b82:	eef1 7a67 	vneg.f32	s15, s15
+ 8000b86:	68fb      	ldr	r3, [r7, #12]
+ 8000b88:	edc3 7a04 	vstr	s15, [r3, #16]
+
+    // 2. Vi phân theo biến đo
+    float d_meas = (measured - pid->prev_meas) / dt;
+ 8000b8c:	68fb      	ldr	r3, [r7, #12]
+ 8000b8e:	edd3 7a05 	vldr	s15, [r3, #20]
+ 8000b92:	ed97 7a01 	vldr	s14, [r7, #4]
+ 8000b96:	ee77 6a67 	vsub.f32	s13, s14, s15
+ 8000b9a:	ed97 7a00 	vldr	s14, [r7]
+ 8000b9e:	eec6 7a87 	vdiv.f32	s15, s13, s14
+ 8000ba2:	edc7 7a04 	vstr	s15, [r7, #16]
+    pid->prev_meas = measured;
+ 8000ba6:	68fb      	ldr	r3, [r7, #12]
+ 8000ba8:	687a      	ldr	r2, [r7, #4]
+ 8000baa:	615a      	str	r2, [r3, #20]
+
+    // 3. Tổng hợp lực
+    float output = (pid->kp * error) + (pid->ki * pid->integral) - (pid->kd * d_meas);
+ 8000bac:	68fb      	ldr	r3, [r7, #12]
+ 8000bae:	ed93 7a00 	vldr	s14, [r3]
+ 8000bb2:	edd7 7a02 	vldr	s15, [r7, #8]
+ 8000bb6:	ee27 7a27 	vmul.f32	s14, s14, s15
+ 8000bba:	68fb      	ldr	r3, [r7, #12]
+ 8000bbc:	edd3 6a01 	vldr	s13, [r3, #4]
+ 8000bc0:	68fb      	ldr	r3, [r7, #12]
+ 8000bc2:	edd3 7a04 	vldr	s15, [r3, #16]
+ 8000bc6:	ee66 7aa7 	vmul.f32	s15, s13, s15
+ 8000bca:	ee37 7a27 	vadd.f32	s14, s14, s15
+ 8000bce:	68fb      	ldr	r3, [r7, #12]
+ 8000bd0:	edd3 6a02 	vldr	s13, [r3, #8]
+ 8000bd4:	edd7 7a04 	vldr	s15, [r7, #16]
+ 8000bd8:	ee66 7aa7 	vmul.f32	s15, s13, s15
+ 8000bdc:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 8000be0:	edc7 7a05 	vstr	s15, [r7, #20]
+
+    if (output > pid->out_max) output = pid->out_max;
+ 8000be4:	68fb      	ldr	r3, [r7, #12]
+ 8000be6:	edd3 7a06 	vldr	s15, [r3, #24]
+ 8000bea:	ed97 7a05 	vldr	s14, [r7, #20]
+ 8000bee:	eeb4 7ae7 	vcmpe.f32	s14, s15
+ 8000bf2:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8000bf6:	dd02      	ble.n	8000bfe <PID_Compute+0xea>
+ 8000bf8:	68fb      	ldr	r3, [r7, #12]
+ 8000bfa:	699b      	ldr	r3, [r3, #24]
+ 8000bfc:	617b      	str	r3, [r7, #20]
+    if (output < pid->out_min) output = pid->out_min;
+ 8000bfe:	68fb      	ldr	r3, [r7, #12]
+ 8000c00:	edd3 7a07 	vldr	s15, [r3, #28]
+ 8000c04:	ed97 7a05 	vldr	s14, [r7, #20]
+ 8000c08:	eeb4 7ae7 	vcmpe.f32	s14, s15
+ 8000c0c:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8000c10:	d502      	bpl.n	8000c18 <PID_Compute+0x104>
+ 8000c12:	68fb      	ldr	r3, [r7, #12]
+ 8000c14:	69db      	ldr	r3, [r3, #28]
+ 8000c16:	617b      	str	r3, [r7, #20]
+
+    return output;
+ 8000c18:	697b      	ldr	r3, [r7, #20]
+ 8000c1a:	ee07 3a90 	vmov	s15, r3
+}
+ 8000c1e:	eeb0 0a67 	vmov.f32	s0, s15
+ 8000c22:	371c      	adds	r7, #28
+ 8000c24:	46bd      	mov	sp, r7
+ 8000c26:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 8000c2a:	4770      	bx	lr
+
+08000c2c <Motor_Set_Speeds_Smooth>:
+
+/**
+ * @brief Bộ giới hạn độ dốc PWM (PWM Slew-Rate Limiter)
+ *        Ngăn chặn mọi cú nhảy xung đột ngột, ép dòng điện tăng/giảm tuyến tính
+ */
+static void Motor_Set_Speeds_Smooth(float target_l, float target_r) {
+ 8000c2c:	b580      	push	{r7, lr}
+ 8000c2e:	b084      	sub	sp, #16
+ 8000c30:	af00      	add	r7, sp, #0
+ 8000c32:	ed87 0a01 	vstr	s0, [r7, #4]
+ 8000c36:	edc7 0a00 	vstr	s1, [r7]
+    // Giới hạn tốc độ thay đổi bánh trái
+    float delta_l = target_l - actual_pwm_l;
+ 8000c3a:	4b36      	ldr	r3, [pc, #216]	@ (8000d14 <Motor_Set_Speeds_Smooth+0xe8>)
+ 8000c3c:	edd3 7a00 	vldr	s15, [r3]
+ 8000c40:	ed97 7a01 	vldr	s14, [r7, #4]
+ 8000c44:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 8000c48:	edc7 7a03 	vstr	s15, [r7, #12]
+    if (delta_l > PWM_MAX_SLEW_RATE)       delta_l = PWM_MAX_SLEW_RATE;
+ 8000c4c:	edd7 7a03 	vldr	s15, [r7, #12]
+ 8000c50:	ed9f 7a31 	vldr	s14, [pc, #196]	@ 8000d18 <Motor_Set_Speeds_Smooth+0xec>
+ 8000c54:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 8000c58:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8000c5c:	dd02      	ble.n	8000c64 <Motor_Set_Speeds_Smooth+0x38>
+ 8000c5e:	4b2f      	ldr	r3, [pc, #188]	@ (8000d1c <Motor_Set_Speeds_Smooth+0xf0>)
+ 8000c60:	60fb      	str	r3, [r7, #12]
+ 8000c62:	e00a      	b.n	8000c7a <Motor_Set_Speeds_Smooth+0x4e>
+    else if (delta_l < -PWM_MAX_SLEW_RATE) delta_l = -PWM_MAX_SLEW_RATE;
+ 8000c64:	edd7 7a03 	vldr	s15, [r7, #12]
+ 8000c68:	ed9f 7a2d 	vldr	s14, [pc, #180]	@ 8000d20 <Motor_Set_Speeds_Smooth+0xf4>
+ 8000c6c:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 8000c70:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8000c74:	d501      	bpl.n	8000c7a <Motor_Set_Speeds_Smooth+0x4e>
+ 8000c76:	4b2b      	ldr	r3, [pc, #172]	@ (8000d24 <Motor_Set_Speeds_Smooth+0xf8>)
+ 8000c78:	60fb      	str	r3, [r7, #12]
+    actual_pwm_l += delta_l;
+ 8000c7a:	4b26      	ldr	r3, [pc, #152]	@ (8000d14 <Motor_Set_Speeds_Smooth+0xe8>)
+ 8000c7c:	ed93 7a00 	vldr	s14, [r3]
+ 8000c80:	edd7 7a03 	vldr	s15, [r7, #12]
+ 8000c84:	ee77 7a27 	vadd.f32	s15, s14, s15
+ 8000c88:	4b22      	ldr	r3, [pc, #136]	@ (8000d14 <Motor_Set_Speeds_Smooth+0xe8>)
+ 8000c8a:	edc3 7a00 	vstr	s15, [r3]
+
+    // Giới hạn tốc độ thay đổi bánh phải
+    float delta_r = target_r - actual_pwm_r;
+ 8000c8e:	4b26      	ldr	r3, [pc, #152]	@ (8000d28 <Motor_Set_Speeds_Smooth+0xfc>)
+ 8000c90:	edd3 7a00 	vldr	s15, [r3]
+ 8000c94:	ed97 7a00 	vldr	s14, [r7]
+ 8000c98:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 8000c9c:	edc7 7a02 	vstr	s15, [r7, #8]
+    if (delta_r > PWM_MAX_SLEW_RATE)       delta_r = PWM_MAX_SLEW_RATE;
+ 8000ca0:	edd7 7a02 	vldr	s15, [r7, #8]
+ 8000ca4:	ed9f 7a1c 	vldr	s14, [pc, #112]	@ 8000d18 <Motor_Set_Speeds_Smooth+0xec>
+ 8000ca8:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 8000cac:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8000cb0:	dd02      	ble.n	8000cb8 <Motor_Set_Speeds_Smooth+0x8c>
+ 8000cb2:	4b1a      	ldr	r3, [pc, #104]	@ (8000d1c <Motor_Set_Speeds_Smooth+0xf0>)
+ 8000cb4:	60bb      	str	r3, [r7, #8]
+ 8000cb6:	e00a      	b.n	8000cce <Motor_Set_Speeds_Smooth+0xa2>
+    else if (delta_r < -PWM_MAX_SLEW_RATE) delta_r = -PWM_MAX_SLEW_RATE;
+ 8000cb8:	edd7 7a02 	vldr	s15, [r7, #8]
+ 8000cbc:	ed9f 7a18 	vldr	s14, [pc, #96]	@ 8000d20 <Motor_Set_Speeds_Smooth+0xf4>
+ 8000cc0:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 8000cc4:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8000cc8:	d501      	bpl.n	8000cce <Motor_Set_Speeds_Smooth+0xa2>
+ 8000cca:	4b16      	ldr	r3, [pc, #88]	@ (8000d24 <Motor_Set_Speeds_Smooth+0xf8>)
+ 8000ccc:	60bb      	str	r3, [r7, #8]
+    actual_pwm_r += delta_r;
+ 8000cce:	4b16      	ldr	r3, [pc, #88]	@ (8000d28 <Motor_Set_Speeds_Smooth+0xfc>)
+ 8000cd0:	ed93 7a00 	vldr	s14, [r3]
+ 8000cd4:	edd7 7a02 	vldr	s15, [r7, #8]
+ 8000cd8:	ee77 7a27 	vadd.f32	s15, s14, s15
+ 8000cdc:	4b12      	ldr	r3, [pc, #72]	@ (8000d28 <Motor_Set_Speeds_Smooth+0xfc>)
+ 8000cde:	edc3 7a00 	vstr	s15, [r3]
+
+    Motor_Set_Speeds((int16_t)actual_pwm_l, (int16_t)actual_pwm_r);
+ 8000ce2:	4b0c      	ldr	r3, [pc, #48]	@ (8000d14 <Motor_Set_Speeds_Smooth+0xe8>)
+ 8000ce4:	edd3 7a00 	vldr	s15, [r3]
+ 8000ce8:	eefd 7ae7 	vcvt.s32.f32	s15, s15
+ 8000cec:	ee17 3a90 	vmov	r3, s15
+ 8000cf0:	b21b      	sxth	r3, r3
+ 8000cf2:	4a0d      	ldr	r2, [pc, #52]	@ (8000d28 <Motor_Set_Speeds_Smooth+0xfc>)
+ 8000cf4:	edd2 7a00 	vldr	s15, [r2]
+ 8000cf8:	eefd 7ae7 	vcvt.s32.f32	s15, s15
+ 8000cfc:	ee17 2a90 	vmov	r2, s15
+ 8000d00:	b212      	sxth	r2, r2
+ 8000d02:	4611      	mov	r1, r2
+ 8000d04:	4618      	mov	r0, r3
+ 8000d06:	f000 fbe7 	bl	80014d8 <Motor_Set_Speeds>
+}
+ 8000d0a:	bf00      	nop
+ 8000d0c:	3710      	adds	r7, #16
+ 8000d0e:	46bd      	mov	sp, r7
+ 8000d10:	bd80      	pop	{r7, pc}
+ 8000d12:	bf00      	nop
+ 8000d14:	200000f0 	.word	0x200000f0
+ 8000d18:	42340000 	.word	0x42340000
+ 8000d1c:	42340000 	.word	0x42340000
+ 8000d20:	c2340000 	.word	0xc2340000
+ 8000d24:	c2340000 	.word	0xc2340000
+ 8000d28:	200000f4 	.word	0x200000f4
+
+08000d2c <Motion_SysTick_Handler_5ms>:
+}
+
+/**
+ * @brief Vòng lặp kín 200 Hz thời gian thực
+ */
+void Motion_SysTick_Handler_5ms(void) {
+ 8000d2c:	b580      	push	{r7, lr}
+ 8000d2e:	ed2d 8b02 	vpush	{d8}
+ 8000d32:	b0a0      	sub	sp, #128	@ 0x80
+ 8000d34:	af00      	add	r7, sp, #0
+    sys_tick_ms += 5;
+ 8000d36:	4bcd      	ldr	r3, [pc, #820]	@ (800106c <Motion_SysTick_Handler_5ms+0x340>)
+ 8000d38:	681b      	ldr	r3, [r3, #0]
+ 8000d3a:	3305      	adds	r3, #5
+ 8000d3c:	4acb      	ldr	r2, [pc, #812]	@ (800106c <Motion_SysTick_Handler_5ms+0x340>)
+ 8000d3e:	6013      	str	r3, [r2, #0]
+    if (!motion_ready) return;
+ 8000d40:	4bcb      	ldr	r3, [pc, #812]	@ (8001070 <Motion_SysTick_Handler_5ms+0x344>)
+ 8000d42:	781b      	ldrb	r3, [r3, #0]
+ 8000d44:	b2db      	uxtb	r3, r3
+ 8000d46:	2b00      	cmp	r3, #0
+ 8000d48:	f000 839c 	beq.w	8001484 <Motion_SysTick_Handler_5ms+0x758>
+
+    const float dt = 0.005f;
+ 8000d4c:	4bc9      	ldr	r3, [pc, #804]	@ (8001074 <Motion_SysTick_Handler_5ms+0x348>)
+ 8000d4e:	66bb      	str	r3, [r7, #104]	@ 0x68
+
+    /* ==================================================================== */
+    /* 1. ĐỘNG HỌC THUẬN (FORWARD KINEMATICS) & LỌC NHIỄU VẬN TỐC           */
+    /* ==================================================================== */
+    int32_t cur_enc_l = Encoder_Get_Left_Count();
+ 8000d50:	f7ff fbc4 	bl	80004dc <Encoder_Get_Left_Count>
+ 8000d54:	6678      	str	r0, [r7, #100]	@ 0x64
+    int32_t cur_enc_r = Encoder_Get_Right_Count();
+ 8000d56:	f7ff fbcb 	bl	80004f0 <Encoder_Get_Right_Count>
+ 8000d5a:	6638      	str	r0, [r7, #96]	@ 0x60
+
+    int32_t delta_l = cur_enc_l - last_enc_l;
+ 8000d5c:	4bc6      	ldr	r3, [pc, #792]	@ (8001078 <Motion_SysTick_Handler_5ms+0x34c>)
+ 8000d5e:	681b      	ldr	r3, [r3, #0]
+ 8000d60:	6e7a      	ldr	r2, [r7, #100]	@ 0x64
+ 8000d62:	1ad3      	subs	r3, r2, r3
+ 8000d64:	65fb      	str	r3, [r7, #92]	@ 0x5c
+    int32_t delta_r = cur_enc_r - last_enc_r;
+ 8000d66:	4bc5      	ldr	r3, [pc, #788]	@ (800107c <Motion_SysTick_Handler_5ms+0x350>)
+ 8000d68:	681b      	ldr	r3, [r3, #0]
+ 8000d6a:	6e3a      	ldr	r2, [r7, #96]	@ 0x60
+ 8000d6c:	1ad3      	subs	r3, r2, r3
+ 8000d6e:	65bb      	str	r3, [r7, #88]	@ 0x58
+    last_enc_l = cur_enc_l;
+ 8000d70:	4ac1      	ldr	r2, [pc, #772]	@ (8001078 <Motion_SysTick_Handler_5ms+0x34c>)
+ 8000d72:	6e7b      	ldr	r3, [r7, #100]	@ 0x64
+ 8000d74:	6013      	str	r3, [r2, #0]
+    last_enc_r = cur_enc_r;
+ 8000d76:	4ac1      	ldr	r2, [pc, #772]	@ (800107c <Motion_SysTick_Handler_5ms+0x350>)
+ 8000d78:	6e3b      	ldr	r3, [r7, #96]	@ 0x60
+ 8000d7a:	6013      	str	r3, [r2, #0]
+
+    float ds_l = (float)delta_l / PULSES_PER_MM;
+ 8000d7c:	6dfb      	ldr	r3, [r7, #92]	@ 0x5c
+ 8000d7e:	ee07 3a90 	vmov	s15, r3
+ 8000d82:	eeb8 7ae7 	vcvt.f32.s32	s14, s15
+ 8000d86:	eddf 6abe 	vldr	s13, [pc, #760]	@ 8001080 <Motion_SysTick_Handler_5ms+0x354>
+ 8000d8a:	eec7 7a26 	vdiv.f32	s15, s14, s13
+ 8000d8e:	edc7 7a15 	vstr	s15, [r7, #84]	@ 0x54
+    float ds_r = (float)delta_r / PULSES_PER_MM;
+ 8000d92:	6dbb      	ldr	r3, [r7, #88]	@ 0x58
+ 8000d94:	ee07 3a90 	vmov	s15, r3
+ 8000d98:	eeb8 7ae7 	vcvt.f32.s32	s14, s15
+ 8000d9c:	eddf 6ab8 	vldr	s13, [pc, #736]	@ 8001080 <Motion_SysTick_Handler_5ms+0x354>
+ 8000da0:	eec7 7a26 	vdiv.f32	s15, s14, s13
+ 8000da4:	edc7 7a14 	vstr	s15, [r7, #80]	@ 0x50
+    float ds   = (ds_r + ds_l) * 0.5f;
+ 8000da8:	ed97 7a14 	vldr	s14, [r7, #80]	@ 0x50
+ 8000dac:	edd7 7a15 	vldr	s15, [r7, #84]	@ 0x54
+ 8000db0:	ee77 7a27 	vadd.f32	s15, s14, s15
+ 8000db4:	eeb6 7a00 	vmov.f32	s14, #96	@ 0x3f000000  0.5
+ 8000db8:	ee67 7a87 	vmul.f32	s15, s15, s14
+ 8000dbc:	edc7 7a13 	vstr	s15, [r7, #76]	@ 0x4c
+
+    // Vận tốc thô và bộ lọc thông thấp LPF
+    float v_raw = ds / dt;
+ 8000dc0:	edd7 6a13 	vldr	s13, [r7, #76]	@ 0x4c
+ 8000dc4:	ed97 7a1a 	vldr	s14, [r7, #104]	@ 0x68
+ 8000dc8:	eec6 7a87 	vdiv.f32	s15, s13, s14
+ 8000dcc:	edc7 7a12 	vstr	s15, [r7, #72]	@ 0x48
+    robot_pose.v_linear = (VEL_LPF_ALPHA * robot_pose.v_linear) + ((1.0f - VEL_LPF_ALPHA) * v_raw);
+ 8000dd0:	4bac      	ldr	r3, [pc, #688]	@ (8001084 <Motion_SysTick_Handler_5ms+0x358>)
+ 8000dd2:	edd3 7a03 	vldr	s15, [r3, #12]
+ 8000dd6:	eeb6 7a08 	vmov.f32	s14, #104	@ 0x3f400000  0.750
+ 8000dda:	ee27 7a87 	vmul.f32	s14, s15, s14
+ 8000dde:	edd7 7a12 	vldr	s15, [r7, #72]	@ 0x48
+ 8000de2:	eef5 6a00 	vmov.f32	s13, #80	@ 0x3e800000  0.250
+ 8000de6:	ee67 7aa6 	vmul.f32	s15, s15, s13
+ 8000dea:	ee77 7a27 	vadd.f32	s15, s14, s15
+ 8000dee:	4ba5      	ldr	r3, [pc, #660]	@ (8001084 <Motion_SysTick_Handler_5ms+0x358>)
+ 8000df0:	edc3 7a03 	vstr	s15, [r3, #12]
+
+    // Vận tốc góc Gyro + Encoder Fusion
+    MPU_Update_Angle(dt);
+ 8000df4:	ed97 0a1a 	vldr	s0, [r7, #104]	@ 0x68
+ 8000df8:	f000 fca8 	bl	800174c <MPU_Update_Angle>
+    float w_gyro = live_gz_rad_s;
+ 8000dfc:	4ba2      	ldr	r3, [pc, #648]	@ (8001088 <Motion_SysTick_Handler_5ms+0x35c>)
+ 8000dfe:	681b      	ldr	r3, [r3, #0]
+ 8000e00:	647b      	str	r3, [r7, #68]	@ 0x44
+    float w_enc  = (ds_r - ds_l) / (WHEEL_TRACK_W * dt);
+ 8000e02:	ed97 7a14 	vldr	s14, [r7, #80]	@ 0x50
+ 8000e06:	edd7 7a15 	vldr	s15, [r7, #84]	@ 0x54
+ 8000e0a:	ee77 6a67 	vsub.f32	s13, s14, s15
+ 8000e0e:	edd7 7a1a 	vldr	s15, [r7, #104]	@ 0x68
+ 8000e12:	ed9f 7a9e 	vldr	s14, [pc, #632]	@ 800108c <Motion_SysTick_Handler_5ms+0x360>
+ 8000e16:	ee27 7a87 	vmul.f32	s14, s15, s14
+ 8000e1a:	eec6 7a87 	vdiv.f32	s15, s13, s14
+ 8000e1e:	edc7 7a10 	vstr	s15, [r7, #64]	@ 0x40
+
+    float w_fused = (fabsf(w_gyro - w_enc) < 1.0f) ? (0.85f * w_gyro + 0.15f * w_enc) : w_gyro;
+ 8000e22:	ed97 7a11 	vldr	s14, [r7, #68]	@ 0x44
+ 8000e26:	edd7 7a10 	vldr	s15, [r7, #64]	@ 0x40
+ 8000e2a:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 8000e2e:	eef0 7ae7 	vabs.f32	s15, s15
+ 8000e32:	eeb7 7a00 	vmov.f32	s14, #112	@ 0x3f800000  1.0
+ 8000e36:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 8000e3a:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8000e3e:	d50e      	bpl.n	8000e5e <Motion_SysTick_Handler_5ms+0x132>
+ 8000e40:	edd7 7a11 	vldr	s15, [r7, #68]	@ 0x44
+ 8000e44:	ed9f 7a92 	vldr	s14, [pc, #584]	@ 8001090 <Motion_SysTick_Handler_5ms+0x364>
+ 8000e48:	ee27 7a87 	vmul.f32	s14, s15, s14
+ 8000e4c:	edd7 7a10 	vldr	s15, [r7, #64]	@ 0x40
+ 8000e50:	eddf 6a90 	vldr	s13, [pc, #576]	@ 8001094 <Motion_SysTick_Handler_5ms+0x368>
+ 8000e54:	ee67 7aa6 	vmul.f32	s15, s15, s13
+ 8000e58:	ee77 7a27 	vadd.f32	s15, s14, s15
+ 8000e5c:	e001      	b.n	8000e62 <Motion_SysTick_Handler_5ms+0x136>
+ 8000e5e:	edd7 7a11 	vldr	s15, [r7, #68]	@ 0x44
+ 8000e62:	edc7 7a0f 	vstr	s15, [r7, #60]	@ 0x3c
+    robot_pose.w_angular = w_fused;
+ 8000e66:	4a87      	ldr	r2, [pc, #540]	@ (8001084 <Motion_SysTick_Handler_5ms+0x358>)
+ 8000e68:	6bfb      	ldr	r3, [r7, #60]	@ 0x3c
+ 8000e6a:	6113      	str	r3, [r2, #16]
+
+    // Runge-Kutta bậc 2 cập nhật vị trí
+    float d_theta = w_fused * dt;
+ 8000e6c:	ed97 7a0f 	vldr	s14, [r7, #60]	@ 0x3c
+ 8000e70:	edd7 7a1a 	vldr	s15, [r7, #104]	@ 0x68
+ 8000e74:	ee67 7a27 	vmul.f32	s15, s14, s15
+ 8000e78:	edc7 7a0e 	vstr	s15, [r7, #56]	@ 0x38
+    float theta_mid = MPU_Wrap_To_Pi(robot_pose.theta + d_theta * 0.5f);
+ 8000e7c:	4b81      	ldr	r3, [pc, #516]	@ (8001084 <Motion_SysTick_Handler_5ms+0x358>)
+ 8000e7e:	ed93 7a02 	vldr	s14, [r3, #8]
+ 8000e82:	edd7 7a0e 	vldr	s15, [r7, #56]	@ 0x38
+ 8000e86:	eef6 6a00 	vmov.f32	s13, #96	@ 0x3f000000  0.5
+ 8000e8a:	ee67 7aa6 	vmul.f32	s15, s15, s13
+ 8000e8e:	ee77 7a27 	vadd.f32	s15, s14, s15
+ 8000e92:	eeb0 0a67 	vmov.f32	s0, s15
+ 8000e96:	f000 fb95 	bl	80015c4 <MPU_Wrap_To_Pi>
+ 8000e9a:	ed87 0a0d 	vstr	s0, [r7, #52]	@ 0x34
+
+    robot_pose.x += ds * cosf(theta_mid);
+ 8000e9e:	4b79      	ldr	r3, [pc, #484]	@ (8001084 <Motion_SysTick_Handler_5ms+0x358>)
+ 8000ea0:	ed93 8a00 	vldr	s16, [r3]
+ 8000ea4:	ed97 0a0d 	vldr	s0, [r7, #52]	@ 0x34
+ 8000ea8:	f000 fdc8 	bl	8001a3c <cosf>
+ 8000eac:	eeb0 7a40 	vmov.f32	s14, s0
+ 8000eb0:	edd7 7a13 	vldr	s15, [r7, #76]	@ 0x4c
+ 8000eb4:	ee67 7a27 	vmul.f32	s15, s14, s15
+ 8000eb8:	ee78 7a27 	vadd.f32	s15, s16, s15
+ 8000ebc:	4b71      	ldr	r3, [pc, #452]	@ (8001084 <Motion_SysTick_Handler_5ms+0x358>)
+ 8000ebe:	edc3 7a00 	vstr	s15, [r3]
+    robot_pose.y += ds * sinf(theta_mid);
+ 8000ec2:	4b70      	ldr	r3, [pc, #448]	@ (8001084 <Motion_SysTick_Handler_5ms+0x358>)
+ 8000ec4:	ed93 8a01 	vldr	s16, [r3, #4]
+ 8000ec8:	ed97 0a0d 	vldr	s0, [r7, #52]	@ 0x34
+ 8000ecc:	f000 fdfa 	bl	8001ac4 <sinf>
+ 8000ed0:	eeb0 7a40 	vmov.f32	s14, s0
+ 8000ed4:	edd7 7a13 	vldr	s15, [r7, #76]	@ 0x4c
+ 8000ed8:	ee67 7a27 	vmul.f32	s15, s14, s15
+ 8000edc:	ee78 7a27 	vadd.f32	s15, s16, s15
+ 8000ee0:	4b68      	ldr	r3, [pc, #416]	@ (8001084 <Motion_SysTick_Handler_5ms+0x358>)
+ 8000ee2:	edc3 7a01 	vstr	s15, [r3, #4]
+    robot_pose.theta = MPU_Wrap_To_Pi(robot_pose.theta + d_theta);
+ 8000ee6:	4b67      	ldr	r3, [pc, #412]	@ (8001084 <Motion_SysTick_Handler_5ms+0x358>)
+ 8000ee8:	ed93 7a02 	vldr	s14, [r3, #8]
+ 8000eec:	edd7 7a0e 	vldr	s15, [r7, #56]	@ 0x38
+ 8000ef0:	ee77 7a27 	vadd.f32	s15, s14, s15
+ 8000ef4:	eeb0 0a67 	vmov.f32	s0, s15
+ 8000ef8:	f000 fb64 	bl	80015c4 <MPU_Wrap_To_Pi>
+ 8000efc:	eef0 7a40 	vmov.f32	s15, s0
+ 8000f00:	4b60      	ldr	r3, [pc, #384]	@ (8001084 <Motion_SysTick_Handler_5ms+0x358>)
+ 8000f02:	edc3 7a02 	vstr	s15, [r3, #8]
+    /* ==================================================================== */
+    /* 2. ĐIỀU KHIỂN CHUYỂN ĐỘNG & BĂM XUNG MƯỢT                            */
+    /* ==================================================================== */
+
+    // ---------------------- CHẾ ĐỘ 1: XOAY TẠI CHỖ ----------------------
+    if (current_mode == MOTION_TURN) {
+ 8000f06:	4b64      	ldr	r3, [pc, #400]	@ (8001098 <Motion_SysTick_Handler_5ms+0x36c>)
+ 8000f08:	781b      	ldrb	r3, [r3, #0]
+ 8000f0a:	b2db      	uxtb	r3, r3
+ 8000f0c:	2b02      	cmp	r3, #2
+ 8000f0e:	f040 8130 	bne.w	8001172 <Motion_SysTick_Handler_5ms+0x446>
+        static uint16_t turn_settle = 0;
+
+        float heading_err = MPU_Wrap_To_Pi(target_heading_rad - robot_pose.theta);
+ 8000f12:	4b62      	ldr	r3, [pc, #392]	@ (800109c <Motion_SysTick_Handler_5ms+0x370>)
+ 8000f14:	ed93 7a00 	vldr	s14, [r3]
+ 8000f18:	4b5a      	ldr	r3, [pc, #360]	@ (8001084 <Motion_SysTick_Handler_5ms+0x358>)
+ 8000f1a:	edd3 7a02 	vldr	s15, [r3, #8]
+ 8000f1e:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 8000f22:	eeb0 0a67 	vmov.f32	s0, s15
+ 8000f26:	f000 fb4d 	bl	80015c4 <MPU_Wrap_To_Pi>
+ 8000f2a:	ed87 0a04 	vstr	s0, [r7, #16]
+        float abs_h_err   = fabsf(heading_err);
+ 8000f2e:	edd7 7a04 	vldr	s15, [r7, #16]
+ 8000f32:	eef0 7ae7 	vabs.f32	s15, s15
+ 8000f36:	edc7 7a03 	vstr	s15, [r7, #12]
+
+        // Tiêu chuẩn dừng góc
+        if (abs_h_err <= 0.015f && fabsf(robot_pose.w_angular) < 0.06f) {
+ 8000f3a:	edd7 7a03 	vldr	s15, [r7, #12]
+ 8000f3e:	ed9f 7a58 	vldr	s14, [pc, #352]	@ 80010a0 <Motion_SysTick_Handler_5ms+0x374>
+ 8000f42:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 8000f46:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8000f4a:	d826      	bhi.n	8000f9a <Motion_SysTick_Handler_5ms+0x26e>
+ 8000f4c:	4b4d      	ldr	r3, [pc, #308]	@ (8001084 <Motion_SysTick_Handler_5ms+0x358>)
+ 8000f4e:	edd3 7a04 	vldr	s15, [r3, #16]
+ 8000f52:	eef0 7ae7 	vabs.f32	s15, s15
+ 8000f56:	ed9f 7a53 	vldr	s14, [pc, #332]	@ 80010a4 <Motion_SysTick_Handler_5ms+0x378>
+ 8000f5a:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 8000f5e:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8000f62:	d51a      	bpl.n	8000f9a <Motion_SysTick_Handler_5ms+0x26e>
+            turn_settle++;
+ 8000f64:	4b50      	ldr	r3, [pc, #320]	@ (80010a8 <Motion_SysTick_Handler_5ms+0x37c>)
+ 8000f66:	881b      	ldrh	r3, [r3, #0]
+ 8000f68:	3301      	adds	r3, #1
+ 8000f6a:	b29a      	uxth	r2, r3
+ 8000f6c:	4b4e      	ldr	r3, [pc, #312]	@ (80010a8 <Motion_SysTick_Handler_5ms+0x37c>)
+ 8000f6e:	801a      	strh	r2, [r3, #0]
+            if (turn_settle >= 8) {
+ 8000f70:	4b4d      	ldr	r3, [pc, #308]	@ (80010a8 <Motion_SysTick_Handler_5ms+0x37c>)
+ 8000f72:	881b      	ldrh	r3, [r3, #0]
+ 8000f74:	2b07      	cmp	r3, #7
+ 8000f76:	d913      	bls.n	8000fa0 <Motion_SysTick_Handler_5ms+0x274>
+                Motor_Short_Brake();
+ 8000f78:	f000 fa90 	bl	800149c <Motor_Short_Brake>
+                actual_pwm_l = 0.0f;
+ 8000f7c:	4b4b      	ldr	r3, [pc, #300]	@ (80010ac <Motion_SysTick_Handler_5ms+0x380>)
+ 8000f7e:	f04f 0200 	mov.w	r2, #0
+ 8000f82:	601a      	str	r2, [r3, #0]
+                actual_pwm_r = 0.0f;
+ 8000f84:	4b4a      	ldr	r3, [pc, #296]	@ (80010b0 <Motion_SysTick_Handler_5ms+0x384>)
+ 8000f86:	f04f 0200 	mov.w	r2, #0
+ 8000f8a:	601a      	str	r2, [r3, #0]
+                current_mode = MOTION_STOP;
+ 8000f8c:	4b42      	ldr	r3, [pc, #264]	@ (8001098 <Motion_SysTick_Handler_5ms+0x36c>)
+ 8000f8e:	2200      	movs	r2, #0
+ 8000f90:	701a      	strb	r2, [r3, #0]
+                turn_done = 1;
+ 8000f92:	4b48      	ldr	r3, [pc, #288]	@ (80010b4 <Motion_SysTick_Handler_5ms+0x388>)
+ 8000f94:	2201      	movs	r2, #1
+ 8000f96:	701a      	strb	r2, [r3, #0]
+                return;
+ 8000f98:	e275      	b.n	8001486 <Motion_SysTick_Handler_5ms+0x75a>
+            }
+        } else {
+            turn_settle = 0;
+ 8000f9a:	4b43      	ldr	r3, [pc, #268]	@ (80010a8 <Motion_SysTick_Handler_5ms+0x37c>)
+ 8000f9c:	2200      	movs	r2, #0
+ 8000f9e:	801a      	strh	r2, [r3, #0]
+        }
+
+        // Profile vận tốc góc hình thang
+        if (abs_h_err < DECEL_ANGLE_RAD) {
+ 8000fa0:	edd7 7a03 	vldr	s15, [r7, #12]
+ 8000fa4:	ed9f 7a44 	vldr	s14, [pc, #272]	@ 80010b8 <Motion_SysTick_Handler_5ms+0x38c>
+ 8000fa8:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 8000fac:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8000fb0:	d52c      	bpl.n	800100c <Motion_SysTick_Handler_5ms+0x2e0>
+            float decel_target = W_START_RAD_S +
+                (W_CRUISE_MAX_RAD_S - W_START_RAD_S) * (abs_h_err / DECEL_ANGLE_RAD);
+ 8000fb2:	ed97 7a03 	vldr	s14, [r7, #12]
+ 8000fb6:	eddf 6a40 	vldr	s13, [pc, #256]	@ 80010b8 <Motion_SysTick_Handler_5ms+0x38c>
+ 8000fba:	eec7 7a26 	vdiv.f32	s15, s14, s13
+ 8000fbe:	ed9f 7a3f 	vldr	s14, [pc, #252]	@ 80010bc <Motion_SysTick_Handler_5ms+0x390>
+ 8000fc2:	ee67 7a87 	vmul.f32	s15, s15, s14
+            float decel_target = W_START_RAD_S +
+ 8000fc6:	ed9f 7a3e 	vldr	s14, [pc, #248]	@ 80010c0 <Motion_SysTick_Handler_5ms+0x394>
+ 8000fca:	ee77 7a87 	vadd.f32	s15, s15, s14
+ 8000fce:	edc7 7a02 	vstr	s15, [r7, #8]
+            if (profile_w_target > decel_target) {
+ 8000fd2:	4b3c      	ldr	r3, [pc, #240]	@ (80010c4 <Motion_SysTick_Handler_5ms+0x398>)
+ 8000fd4:	edd3 7a00 	vldr	s15, [r3]
+ 8000fd8:	ed97 7a02 	vldr	s14, [r7, #8]
+ 8000fdc:	eeb4 7ae7 	vcmpe.f32	s14, s15
+ 8000fe0:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8000fe4:	d537      	bpl.n	8001056 <Motion_SysTick_Handler_5ms+0x32a>
+                profile_w_target -= ACCEL_W_RAD_S2 * dt * 1.5f;
+ 8000fe6:	4b37      	ldr	r3, [pc, #220]	@ (80010c4 <Motion_SysTick_Handler_5ms+0x398>)
+ 8000fe8:	ed93 7a00 	vldr	s14, [r3]
+ 8000fec:	edd7 7a1a 	vldr	s15, [r7, #104]	@ 0x68
+ 8000ff0:	eef3 6a06 	vmov.f32	s13, #54	@ 0x41b00000  22.0
+ 8000ff4:	ee67 7aa6 	vmul.f32	s15, s15, s13
+ 8000ff8:	eef7 6a08 	vmov.f32	s13, #120	@ 0x3fc00000  1.5
+ 8000ffc:	ee67 7aa6 	vmul.f32	s15, s15, s13
+ 8001000:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 8001004:	4b2f      	ldr	r3, [pc, #188]	@ (80010c4 <Motion_SysTick_Handler_5ms+0x398>)
+ 8001006:	edc3 7a00 	vstr	s15, [r3]
+ 800100a:	e024      	b.n	8001056 <Motion_SysTick_Handler_5ms+0x32a>
+            }
+        } else if (profile_w_target < W_CRUISE_MAX_RAD_S) {
+ 800100c:	4b2d      	ldr	r3, [pc, #180]	@ (80010c4 <Motion_SysTick_Handler_5ms+0x398>)
+ 800100e:	edd3 7a00 	vldr	s15, [r3]
+ 8001012:	eeb1 7a0c 	vmov.f32	s14, #28	@ 0x40e00000  7.0
+ 8001016:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 800101a:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 800101e:	d51a      	bpl.n	8001056 <Motion_SysTick_Handler_5ms+0x32a>
+            profile_w_target += ACCEL_W_RAD_S2 * dt;
+ 8001020:	edd7 7a1a 	vldr	s15, [r7, #104]	@ 0x68
+ 8001024:	eeb3 7a06 	vmov.f32	s14, #54	@ 0x41b00000  22.0
+ 8001028:	ee27 7a87 	vmul.f32	s14, s15, s14
+ 800102c:	4b25      	ldr	r3, [pc, #148]	@ (80010c4 <Motion_SysTick_Handler_5ms+0x398>)
+ 800102e:	edd3 7a00 	vldr	s15, [r3]
+ 8001032:	ee77 7a27 	vadd.f32	s15, s14, s15
+ 8001036:	4b23      	ldr	r3, [pc, #140]	@ (80010c4 <Motion_SysTick_Handler_5ms+0x398>)
+ 8001038:	edc3 7a00 	vstr	s15, [r3]
+            if (profile_w_target > W_CRUISE_MAX_RAD_S) profile_w_target = W_CRUISE_MAX_RAD_S;
+ 800103c:	4b21      	ldr	r3, [pc, #132]	@ (80010c4 <Motion_SysTick_Handler_5ms+0x398>)
+ 800103e:	edd3 7a00 	vldr	s15, [r3]
+ 8001042:	eeb1 7a0c 	vmov.f32	s14, #28	@ 0x40e00000  7.0
+ 8001046:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 800104a:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 800104e:	dd02      	ble.n	8001056 <Motion_SysTick_Handler_5ms+0x32a>
+ 8001050:	4b1c      	ldr	r3, [pc, #112]	@ (80010c4 <Motion_SysTick_Handler_5ms+0x398>)
+ 8001052:	4a1d      	ldr	r2, [pc, #116]	@ (80010c8 <Motion_SysTick_Handler_5ms+0x39c>)
+ 8001054:	601a      	str	r2, [r3, #0]
+        }
+
+        float w_cmd = (heading_err > 0.0f) ? profile_w_target : -profile_w_target;
+ 8001056:	edd7 7a04 	vldr	s15, [r7, #16]
+ 800105a:	eef5 7ac0 	vcmpe.f32	s15, #0.0
+ 800105e:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8001062:	dd33      	ble.n	80010cc <Motion_SysTick_Handler_5ms+0x3a0>
+ 8001064:	4b17      	ldr	r3, [pc, #92]	@ (80010c4 <Motion_SysTick_Handler_5ms+0x398>)
+ 8001066:	edd3 7a00 	vldr	s15, [r3]
+ 800106a:	e034      	b.n	80010d6 <Motion_SysTick_Handler_5ms+0x3aa>
+ 800106c:	200000d4 	.word	0x200000d4
+ 8001070:	200000d8 	.word	0x200000d8
+ 8001074:	3ba3d70a 	.word	0x3ba3d70a
+ 8001078:	200000e8 	.word	0x200000e8
+ 800107c:	200000ec 	.word	0x200000ec
+ 8001080:	41e4c5bb 	.word	0x41e4c5bb
+ 8001084:	200000b8 	.word	0x200000b8
+ 8001088:	20000144 	.word	0x20000144
+ 800108c:	428c0000 	.word	0x428c0000
+ 8001090:	3f59999a 	.word	0x3f59999a
+ 8001094:	3e19999a 	.word	0x3e19999a
+ 8001098:	200000d9 	.word	0x200000d9
+ 800109c:	200000cc 	.word	0x200000cc
+ 80010a0:	3c75c28f 	.word	0x3c75c28f
+ 80010a4:	3d75c28f 	.word	0x3d75c28f
+ 80010a8:	20000140 	.word	0x20000140
+ 80010ac:	200000f0 	.word	0x200000f0
+ 80010b0:	200000f4 	.word	0x200000f4
+ 80010b4:	200000d1 	.word	0x200000d1
+ 80010b8:	3ef5c28f 	.word	0x3ef5c28f
+ 80010bc:	40b9999a 	.word	0x40b9999a
+ 80010c0:	3f99999a 	.word	0x3f99999a
+ 80010c4:	200000e4 	.word	0x200000e4
+ 80010c8:	40e00000 	.word	0x40e00000
+ 80010cc:	4bce      	ldr	r3, [pc, #824]	@ (8001408 <Motion_SysTick_Handler_5ms+0x6dc>)
+ 80010ce:	edd3 7a00 	vldr	s15, [r3]
+ 80010d2:	eef1 7a67 	vneg.f32	s15, s15
+ 80010d6:	edc7 7a01 	vstr	s15, [r7, #4]
+
+        // PID vận tốc góc
+        float w_error = w_cmd - robot_pose.w_angular;
+ 80010da:	4bcc      	ldr	r3, [pc, #816]	@ (800140c <Motion_SysTick_Handler_5ms+0x6e0>)
+ 80010dc:	edd3 7a04 	vldr	s15, [r3, #16]
+ 80010e0:	ed97 7a01 	vldr	s14, [r7, #4]
+ 80010e4:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 80010e8:	edc7 7a00 	vstr	s15, [r7]
+        float u_w = PID_Compute(&pid_angular, w_error, robot_pose.w_angular, dt);
+ 80010ec:	4bc7      	ldr	r3, [pc, #796]	@ (800140c <Motion_SysTick_Handler_5ms+0x6e0>)
+ 80010ee:	edd3 7a04 	vldr	s15, [r3, #16]
+ 80010f2:	ed97 1a1a 	vldr	s2, [r7, #104]	@ 0x68
+ 80010f6:	eef0 0a67 	vmov.f32	s1, s15
+ 80010fa:	ed97 0a00 	vldr	s0, [r7]
+ 80010fe:	48c4      	ldr	r0, [pc, #784]	@ (8001410 <Motion_SysTick_Handler_5ms+0x6e4>)
+ 8001100:	f7ff fd08 	bl	8000b14 <PID_Compute>
+ 8001104:	ed87 0a1f 	vstr	s0, [r7, #124]	@ 0x7c
+
+        // Bù ma sát mềm (Soft Deadband Compensation) thay vì nhảy bậc thô bạo:
+        if (fabsf(u_w) < 220.0f && abs_h_err > 0.02f) {
+ 8001108:	edd7 7a1f 	vldr	s15, [r7, #124]	@ 0x7c
+ 800110c:	eef0 7ae7 	vabs.f32	s15, s15
+ 8001110:	ed9f 7ac0 	vldr	s14, [pc, #768]	@ 8001414 <Motion_SysTick_Handler_5ms+0x6e8>
+ 8001114:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 8001118:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 800111c:	d51e      	bpl.n	800115c <Motion_SysTick_Handler_5ms+0x430>
+ 800111e:	edd7 7a03 	vldr	s15, [r7, #12]
+ 8001122:	ed9f 7abd 	vldr	s14, [pc, #756]	@ 8001418 <Motion_SysTick_Handler_5ms+0x6ec>
+ 8001126:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 800112a:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 800112e:	dd15      	ble.n	800115c <Motion_SysTick_Handler_5ms+0x430>
+            u_w = (u_w > 0.0f) ? (u_w + 120.0f) : (u_w - 120.0f);
+ 8001130:	edd7 7a1f 	vldr	s15, [r7, #124]	@ 0x7c
+ 8001134:	eef5 7ac0 	vcmpe.f32	s15, #0.0
+ 8001138:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 800113c:	dd06      	ble.n	800114c <Motion_SysTick_Handler_5ms+0x420>
+ 800113e:	edd7 7a1f 	vldr	s15, [r7, #124]	@ 0x7c
+ 8001142:	ed9f 7ab6 	vldr	s14, [pc, #728]	@ 800141c <Motion_SysTick_Handler_5ms+0x6f0>
+ 8001146:	ee77 7a87 	vadd.f32	s15, s15, s14
+ 800114a:	e005      	b.n	8001158 <Motion_SysTick_Handler_5ms+0x42c>
+ 800114c:	edd7 7a1f 	vldr	s15, [r7, #124]	@ 0x7c
+ 8001150:	ed9f 7ab2 	vldr	s14, [pc, #712]	@ 800141c <Motion_SysTick_Handler_5ms+0x6f0>
+ 8001154:	ee77 7ac7 	vsub.f32	s15, s15, s14
+ 8001158:	edc7 7a1f 	vstr	s15, [r7, #124]	@ 0x7c
+        }
+
+        // Băm xung qua bộ lọc Slew-Rate Limiter
+        Motor_Set_Speeds_Smooth(-u_w, u_w);
+ 800115c:	edd7 7a1f 	vldr	s15, [r7, #124]	@ 0x7c
+ 8001160:	eef1 7a67 	vneg.f32	s15, s15
+ 8001164:	edd7 0a1f 	vldr	s1, [r7, #124]	@ 0x7c
+ 8001168:	eeb0 0a67 	vmov.f32	s0, s15
+ 800116c:	f7ff fd5e 	bl	8000c2c <Motor_Set_Speeds_Smooth>
+        return;
+ 8001170:	e189      	b.n	8001486 <Motion_SysTick_Handler_5ms+0x75a>
+    }
+
+    // ---------------------- CHẾ ĐỘ 2: TIẾN THẲNG ------------------------
+    if (current_mode == MOTION_FORWARD) {
+ 8001172:	4bab      	ldr	r3, [pc, #684]	@ (8001420 <Motion_SysTick_Handler_5ms+0x6f4>)
+ 8001174:	781b      	ldrb	r3, [r3, #0]
+ 8001176:	b2db      	uxtb	r3, r3
+ 8001178:	2b01      	cmp	r3, #1
+ 800117a:	f040 8173 	bne.w	8001464 <Motion_SysTick_Handler_5ms+0x738>
+        float traveled_dist = fabsf(Encoder_Get_Distance_MM());
+ 800117e:	f7ff f9eb 	bl	8000558 <Encoder_Get_Distance_MM>
+ 8001182:	eef0 7a40 	vmov.f32	s15, s0
+ 8001186:	eef0 7ae7 	vabs.f32	s15, s15
+ 800118a:	edc7 7a0c 	vstr	s15, [r7, #48]	@ 0x30
+        float remain_dist   = target_distance_mm - traveled_dist;
+ 800118e:	4ba5      	ldr	r3, [pc, #660]	@ (8001424 <Motion_SysTick_Handler_5ms+0x6f8>)
+ 8001190:	ed93 7a00 	vldr	s14, [r3]
+ 8001194:	edd7 7a0c 	vldr	s15, [r7, #48]	@ 0x30
+ 8001198:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 800119c:	edc7 7a0b 	vstr	s15, [r7, #44]	@ 0x2c
+
+        if (remain_dist <= 0.0f) {
+ 80011a0:	edd7 7a0b 	vldr	s15, [r7, #44]	@ 0x2c
+ 80011a4:	eef5 7ac0 	vcmpe.f32	s15, #0.0
+ 80011a8:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 80011ac:	d810      	bhi.n	80011d0 <Motion_SysTick_Handler_5ms+0x4a4>
+            Motor_Short_Brake();
+ 80011ae:	f000 f975 	bl	800149c <Motor_Short_Brake>
+            actual_pwm_l = 0.0f;
+ 80011b2:	4b9d      	ldr	r3, [pc, #628]	@ (8001428 <Motion_SysTick_Handler_5ms+0x6fc>)
+ 80011b4:	f04f 0200 	mov.w	r2, #0
+ 80011b8:	601a      	str	r2, [r3, #0]
+            actual_pwm_r = 0.0f;
+ 80011ba:	4b9c      	ldr	r3, [pc, #624]	@ (800142c <Motion_SysTick_Handler_5ms+0x700>)
+ 80011bc:	f04f 0200 	mov.w	r2, #0
+ 80011c0:	601a      	str	r2, [r3, #0]
+            current_mode = MOTION_STOP;
+ 80011c2:	4b97      	ldr	r3, [pc, #604]	@ (8001420 <Motion_SysTick_Handler_5ms+0x6f4>)
+ 80011c4:	2200      	movs	r2, #0
+ 80011c6:	701a      	strb	r2, [r3, #0]
+            forward_done = 1;
+ 80011c8:	4b99      	ldr	r3, [pc, #612]	@ (8001430 <Motion_SysTick_Handler_5ms+0x704>)
+ 80011ca:	2201      	movs	r2, #1
+ 80011cc:	701a      	strb	r2, [r3, #0]
+            return;
+ 80011ce:	e15a      	b.n	8001486 <Motion_SysTick_Handler_5ms+0x75a>
+        }
+
+        // Profile vận tốc dài hình thang
+        if (remain_dist <= DECEL_DIST_MM) {
+ 80011d0:	edd7 7a0b 	vldr	s15, [r7, #44]	@ 0x2c
+ 80011d4:	ed9f 7a97 	vldr	s14, [pc, #604]	@ 8001434 <Motion_SysTick_Handler_5ms+0x708>
+ 80011d8:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 80011dc:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 80011e0:	d82c      	bhi.n	800123c <Motion_SysTick_Handler_5ms+0x510>
+            float decel_target = V_START_MM_S +
+                (V_CRUISE_MAX_MM_S - V_START_MM_S) * (remain_dist / DECEL_DIST_MM);
+ 80011e2:	ed97 7a0b 	vldr	s14, [r7, #44]	@ 0x2c
+ 80011e6:	eddf 6a93 	vldr	s13, [pc, #588]	@ 8001434 <Motion_SysTick_Handler_5ms+0x708>
+ 80011ea:	eec7 7a26 	vdiv.f32	s15, s14, s13
+ 80011ee:	ed9f 7a92 	vldr	s14, [pc, #584]	@ 8001438 <Motion_SysTick_Handler_5ms+0x70c>
+ 80011f2:	ee67 7a87 	vmul.f32	s15, s15, s14
+            float decel_target = V_START_MM_S +
+ 80011f6:	ed9f 7a91 	vldr	s14, [pc, #580]	@ 800143c <Motion_SysTick_Handler_5ms+0x710>
+ 80011fa:	ee77 7a87 	vadd.f32	s15, s15, s14
+ 80011fe:	edc7 7a0a 	vstr	s15, [r7, #40]	@ 0x28
+            if (profile_v_target > decel_target) {
+ 8001202:	4b8f      	ldr	r3, [pc, #572]	@ (8001440 <Motion_SysTick_Handler_5ms+0x714>)
+ 8001204:	edd3 7a00 	vldr	s15, [r3]
+ 8001208:	ed97 7a0a 	vldr	s14, [r7, #40]	@ 0x28
+ 800120c:	eeb4 7ae7 	vcmpe.f32	s14, s15
+ 8001210:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8001214:	d537      	bpl.n	8001286 <Motion_SysTick_Handler_5ms+0x55a>
+                profile_v_target -= ACCEL_MM_S2 * dt * 1.4f;
+ 8001216:	4b8a      	ldr	r3, [pc, #552]	@ (8001440 <Motion_SysTick_Handler_5ms+0x714>)
+ 8001218:	ed93 7a00 	vldr	s14, [r3]
+ 800121c:	edd7 7a1a 	vldr	s15, [r7, #104]	@ 0x68
+ 8001220:	eddf 6a88 	vldr	s13, [pc, #544]	@ 8001444 <Motion_SysTick_Handler_5ms+0x718>
+ 8001224:	ee67 7aa6 	vmul.f32	s15, s15, s13
+ 8001228:	eddf 6a87 	vldr	s13, [pc, #540]	@ 8001448 <Motion_SysTick_Handler_5ms+0x71c>
+ 800122c:	ee67 7aa6 	vmul.f32	s15, s15, s13
+ 8001230:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 8001234:	4b82      	ldr	r3, [pc, #520]	@ (8001440 <Motion_SysTick_Handler_5ms+0x714>)
+ 8001236:	edc3 7a00 	vstr	s15, [r3]
+ 800123a:	e024      	b.n	8001286 <Motion_SysTick_Handler_5ms+0x55a>
+            }
+        } else if (profile_v_target < V_CRUISE_MAX_MM_S) {
+ 800123c:	4b80      	ldr	r3, [pc, #512]	@ (8001440 <Motion_SysTick_Handler_5ms+0x714>)
+ 800123e:	edd3 7a00 	vldr	s15, [r3]
+ 8001242:	ed9f 7a82 	vldr	s14, [pc, #520]	@ 800144c <Motion_SysTick_Handler_5ms+0x720>
+ 8001246:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 800124a:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 800124e:	d51a      	bpl.n	8001286 <Motion_SysTick_Handler_5ms+0x55a>
+            profile_v_target += ACCEL_MM_S2 * dt;
+ 8001250:	edd7 7a1a 	vldr	s15, [r7, #104]	@ 0x68
+ 8001254:	ed9f 7a7b 	vldr	s14, [pc, #492]	@ 8001444 <Motion_SysTick_Handler_5ms+0x718>
+ 8001258:	ee27 7a87 	vmul.f32	s14, s15, s14
+ 800125c:	4b78      	ldr	r3, [pc, #480]	@ (8001440 <Motion_SysTick_Handler_5ms+0x714>)
+ 800125e:	edd3 7a00 	vldr	s15, [r3]
+ 8001262:	ee77 7a27 	vadd.f32	s15, s14, s15
+ 8001266:	4b76      	ldr	r3, [pc, #472]	@ (8001440 <Motion_SysTick_Handler_5ms+0x714>)
+ 8001268:	edc3 7a00 	vstr	s15, [r3]
+            if (profile_v_target > V_CRUISE_MAX_MM_S) profile_v_target = V_CRUISE_MAX_MM_S;
+ 800126c:	4b74      	ldr	r3, [pc, #464]	@ (8001440 <Motion_SysTick_Handler_5ms+0x714>)
+ 800126e:	edd3 7a00 	vldr	s15, [r3]
+ 8001272:	ed9f 7a76 	vldr	s14, [pc, #472]	@ 800144c <Motion_SysTick_Handler_5ms+0x720>
+ 8001276:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 800127a:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 800127e:	dd02      	ble.n	8001286 <Motion_SysTick_Handler_5ms+0x55a>
+ 8001280:	4b6f      	ldr	r3, [pc, #444]	@ (8001440 <Motion_SysTick_Handler_5ms+0x714>)
+ 8001282:	4a73      	ldr	r2, [pc, #460]	@ (8001450 <Motion_SysTick_Handler_5ms+0x724>)
+ 8001284:	601a      	str	r2, [r3, #0]
+        }
+
+        // Kênh Vận tốc tịnh tiến PI-FF (Siêu mượt vì không có gai Kd)
+        float v_error = profile_v_target - robot_pose.v_linear;
+ 8001286:	4b6e      	ldr	r3, [pc, #440]	@ (8001440 <Motion_SysTick_Handler_5ms+0x714>)
+ 8001288:	ed93 7a00 	vldr	s14, [r3]
+ 800128c:	4b5f      	ldr	r3, [pc, #380]	@ (800140c <Motion_SysTick_Handler_5ms+0x6e0>)
+ 800128e:	edd3 7a03 	vldr	s15, [r3, #12]
+ 8001292:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 8001296:	edc7 7a09 	vstr	s15, [r7, #36]	@ 0x24
+        float u_v = (pid_linear.kff * profile_v_target) +
+ 800129a:	4b6e      	ldr	r3, [pc, #440]	@ (8001454 <Motion_SysTick_Handler_5ms+0x728>)
+ 800129c:	ed93 7a03 	vldr	s14, [r3, #12]
+ 80012a0:	4b67      	ldr	r3, [pc, #412]	@ (8001440 <Motion_SysTick_Handler_5ms+0x714>)
+ 80012a2:	edd3 7a00 	vldr	s15, [r3]
+ 80012a6:	ee27 8a27 	vmul.f32	s16, s14, s15
+                    PID_Compute(&pid_linear, v_error, robot_pose.v_linear, dt);
+ 80012aa:	4b58      	ldr	r3, [pc, #352]	@ (800140c <Motion_SysTick_Handler_5ms+0x6e0>)
+ 80012ac:	edd3 7a03 	vldr	s15, [r3, #12]
+ 80012b0:	ed97 1a1a 	vldr	s2, [r7, #104]	@ 0x68
+ 80012b4:	eef0 0a67 	vmov.f32	s1, s15
+ 80012b8:	ed97 0a09 	vldr	s0, [r7, #36]	@ 0x24
+ 80012bc:	4865      	ldr	r0, [pc, #404]	@ (8001454 <Motion_SysTick_Handler_5ms+0x728>)
+ 80012be:	f7ff fc29 	bl	8000b14 <PID_Compute>
+ 80012c2:	eef0 7a40 	vmov.f32	s15, s0
+        float u_v = (pid_linear.kff * profile_v_target) +
+ 80012c6:	ee78 7a27 	vadd.f32	s15, s16, s15
+ 80012ca:	edc7 7a08 	vstr	s15, [r7, #32]
+
+        // Kênh Góc hướng (Heading Lock)
+        float heading_err = MPU_Wrap_To_Pi(target_heading_rad - robot_pose.theta);
+ 80012ce:	4b62      	ldr	r3, [pc, #392]	@ (8001458 <Motion_SysTick_Handler_5ms+0x72c>)
+ 80012d0:	ed93 7a00 	vldr	s14, [r3]
+ 80012d4:	4b4d      	ldr	r3, [pc, #308]	@ (800140c <Motion_SysTick_Handler_5ms+0x6e0>)
+ 80012d6:	edd3 7a02 	vldr	s15, [r3, #8]
+ 80012da:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 80012de:	eeb0 0a67 	vmov.f32	s0, s15
+ 80012e2:	f000 f96f 	bl	80015c4 <MPU_Wrap_To_Pi>
+ 80012e6:	ed87 0a07 	vstr	s0, [r7, #28]
+        float u_w = PID_Compute(&pid_angular, heading_err, robot_pose.w_angular, dt);
+ 80012ea:	4b48      	ldr	r3, [pc, #288]	@ (800140c <Motion_SysTick_Handler_5ms+0x6e0>)
+ 80012ec:	edd3 7a04 	vldr	s15, [r3, #16]
+ 80012f0:	ed97 1a1a 	vldr	s2, [r7, #104]	@ 0x68
+ 80012f4:	eef0 0a67 	vmov.f32	s1, s15
+ 80012f8:	ed97 0a07 	vldr	s0, [r7, #28]
+ 80012fc:	4844      	ldr	r0, [pc, #272]	@ (8001410 <Motion_SysTick_Handler_5ms+0x6e4>)
+ 80012fe:	f7ff fc09 	bl	8000b14 <PID_Compute>
+ 8001302:	ed87 0a1e 	vstr	s0, [r7, #120]	@ 0x78
+
+        // Bù cảm biến vách IR (nếu bật)
+        IR_Update();
+ 8001306:	f7ff fbaf 	bl	8000a68 <IR_Update>
+        float wall_corr = 0.0f;
+ 800130a:	f04f 0300 	mov.w	r3, #0
+ 800130e:	677b      	str	r3, [r7, #116]	@ 0x74
+        if (sensor.Active) {
+ 8001310:	4b52      	ldr	r3, [pc, #328]	@ (800145c <Motion_SysTick_Handler_5ms+0x730>)
+ 8001312:	791b      	ldrb	r3, [r3, #4]
+ 8001314:	b2db      	uxtb	r3, r3
+ 8001316:	2b00      	cmp	r3, #0
+ 8001318:	d003      	beq.n	8001322 <Motion_SysTick_Handler_5ms+0x5f6>
+            wall_corr = Get_Steering_Feedback(); // hoặc Sensors_GetSteeringFeedback()
+ 800131a:	f7ff fbad 	bl	8000a78 <Get_Steering_Feedback>
+ 800131e:	ed87 0a1d 	vstr	s0, [r7, #116]	@ 0x74
+        }
+        if (sensor.Active) {
+ 8001322:	4b4e      	ldr	r3, [pc, #312]	@ (800145c <Motion_SysTick_Handler_5ms+0x730>)
+ 8001324:	791b      	ldrb	r3, [r3, #4]
+ 8001326:	b2db      	uxtb	r3, r3
+ 8001328:	2b00      	cmp	r3, #0
+ 800132a:	d009      	beq.n	8001340 <Motion_SysTick_Handler_5ms+0x614>
+            u_w -= Get_Steering_Feedback();
+ 800132c:	f7ff fba4 	bl	8000a78 <Get_Steering_Feedback>
+ 8001330:	eeb0 7a40 	vmov.f32	s14, s0
+ 8001334:	edd7 7a1e 	vldr	s15, [r7, #120]	@ 0x78
+ 8001338:	ee77 7ac7 	vsub.f32	s15, s15, s14
+ 800133c:	edc7 7a1e 	vstr	s15, [r7, #120]	@ 0x78
+        }
+        u_w -= wall_corr;
+ 8001340:	ed97 7a1e 	vldr	s14, [r7, #120]	@ 0x78
+ 8001344:	edd7 7a1d 	vldr	s15, [r7, #116]	@ 0x74
+ 8001348:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 800134c:	edc7 7a1e 	vstr	s15, [r7, #120]	@ 0x78
+
+        // Động học nghịch & Bảo toàn lực lái
+        float target_pwm_l = u_v - u_w;
+ 8001350:	ed97 7a08 	vldr	s14, [r7, #32]
+ 8001354:	edd7 7a1e 	vldr	s15, [r7, #120]	@ 0x78
+ 8001358:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 800135c:	edc7 7a1c 	vstr	s15, [r7, #112]	@ 0x70
+        float target_pwm_r = u_v + u_w;
+ 8001360:	ed97 7a08 	vldr	s14, [r7, #32]
+ 8001364:	edd7 7a1e 	vldr	s15, [r7, #120]	@ 0x78
+ 8001368:	ee77 7a27 	vadd.f32	s15, s14, s15
+ 800136c:	edc7 7a1b 	vstr	s15, [r7, #108]	@ 0x6c
+
+        float max_val = fmaxf(fabsf(target_pwm_l), fabsf(target_pwm_r));
+ 8001370:	edd7 7a1c 	vldr	s15, [r7, #112]	@ 0x70
+ 8001374:	eeb0 7ae7 	vabs.f32	s14, s15
+ 8001378:	edd7 7a1b 	vldr	s15, [r7, #108]	@ 0x6c
+ 800137c:	eef0 7ae7 	vabs.f32	s15, s15
+ 8001380:	eef0 0a67 	vmov.f32	s1, s15
+ 8001384:	eeb0 0a47 	vmov.f32	s0, s14
+ 8001388:	f000 fbe2 	bl	8001b50 <fmaxf>
+ 800138c:	ed87 0a06 	vstr	s0, [r7, #24]
+        if (max_val > MOTION_PWM_LIMIT) {
+ 8001390:	edd7 7a06 	vldr	s15, [r7, #24]
+ 8001394:	ed9f 7a32 	vldr	s14, [pc, #200]	@ 8001460 <Motion_SysTick_Handler_5ms+0x734>
+ 8001398:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 800139c:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 80013a0:	dd17      	ble.n	80013d2 <Motion_SysTick_Handler_5ms+0x6a6>
+            float excess = max_val - MOTION_PWM_LIMIT;
+ 80013a2:	edd7 7a06 	vldr	s15, [r7, #24]
+ 80013a6:	ed9f 7a2e 	vldr	s14, [pc, #184]	@ 8001460 <Motion_SysTick_Handler_5ms+0x734>
+ 80013aa:	ee77 7ac7 	vsub.f32	s15, s15, s14
+ 80013ae:	edc7 7a05 	vstr	s15, [r7, #20]
+            target_pwm_l -= excess;
+ 80013b2:	ed97 7a1c 	vldr	s14, [r7, #112]	@ 0x70
+ 80013b6:	edd7 7a05 	vldr	s15, [r7, #20]
+ 80013ba:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 80013be:	edc7 7a1c 	vstr	s15, [r7, #112]	@ 0x70
+            target_pwm_r -= excess;
+ 80013c2:	ed97 7a1b 	vldr	s14, [r7, #108]	@ 0x6c
+ 80013c6:	edd7 7a05 	vldr	s15, [r7, #20]
+ 80013ca:	ee77 7a67 	vsub.f32	s15, s14, s15
+ 80013ce:	edc7 7a1b 	vstr	s15, [r7, #108]	@ 0x6c
+        }
+
+        if (target_pwm_l < 0.0f) target_pwm_l = 0.0f;
+ 80013d2:	edd7 7a1c 	vldr	s15, [r7, #112]	@ 0x70
+ 80013d6:	eef5 7ac0 	vcmpe.f32	s15, #0.0
+ 80013da:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 80013de:	d502      	bpl.n	80013e6 <Motion_SysTick_Handler_5ms+0x6ba>
+ 80013e0:	f04f 0300 	mov.w	r3, #0
+ 80013e4:	673b      	str	r3, [r7, #112]	@ 0x70
+        if (target_pwm_r < 0.0f) target_pwm_r = 0.0f;
+ 80013e6:	edd7 7a1b 	vldr	s15, [r7, #108]	@ 0x6c
+ 80013ea:	eef5 7ac0 	vcmpe.f32	s15, #0.0
+ 80013ee:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 80013f2:	d502      	bpl.n	80013fa <Motion_SysTick_Handler_5ms+0x6ce>
+ 80013f4:	f04f 0300 	mov.w	r3, #0
+ 80013f8:	66fb      	str	r3, [r7, #108]	@ 0x6c
+
+        // Đưa qua bộ làm dốc xung PWM
+        Motor_Set_Speeds_Smooth(target_pwm_l, target_pwm_r);
+ 80013fa:	edd7 0a1b 	vldr	s1, [r7, #108]	@ 0x6c
+ 80013fe:	ed97 0a1c 	vldr	s0, [r7, #112]	@ 0x70
+ 8001402:	f7ff fc13 	bl	8000c2c <Motor_Set_Speeds_Smooth>
+        return;
+ 8001406:	e03e      	b.n	8001486 <Motion_SysTick_Handler_5ms+0x75a>
+ 8001408:	200000e4 	.word	0x200000e4
+ 800140c:	200000b8 	.word	0x200000b8
+ 8001410:	2000011c 	.word	0x2000011c
+ 8001414:	435c0000 	.word	0x435c0000
+ 8001418:	3ca3d70a 	.word	0x3ca3d70a
+ 800141c:	42f00000 	.word	0x42f00000
+ 8001420:	200000d9 	.word	0x200000d9
+ 8001424:	200000dc 	.word	0x200000dc
+ 8001428:	200000f0 	.word	0x200000f0
+ 800142c:	200000f4 	.word	0x200000f4
+ 8001430:	200000d0 	.word	0x200000d0
+ 8001434:	42dc0000 	.word	0x42dc0000
+ 8001438:	443b8000 	.word	0x443b8000
+ 800143c:	42c80000 	.word	0x42c80000
+ 8001440:	200000e0 	.word	0x200000e0
+ 8001444:	44c80000 	.word	0x44c80000
+ 8001448:	3fb33333 	.word	0x3fb33333
+ 800144c:	44548000 	.word	0x44548000
+ 8001450:	44548000 	.word	0x44548000
+ 8001454:	200000f8 	.word	0x200000f8
+ 8001458:	200000cc 	.word	0x200000cc
+ 800145c:	20000078 	.word	0x20000078
+ 8001460:	44c7e000 	.word	0x44c7e000
+    }
+
+    if (current_mode == MOTION_STOP) {
+ 8001464:	4b0a      	ldr	r3, [pc, #40]	@ (8001490 <Motion_SysTick_Handler_5ms+0x764>)
+ 8001466:	781b      	ldrb	r3, [r3, #0]
+ 8001468:	b2db      	uxtb	r3, r3
+ 800146a:	2b00      	cmp	r3, #0
+ 800146c:	d10b      	bne.n	8001486 <Motion_SysTick_Handler_5ms+0x75a>
+        Motor_Short_Brake();
+ 800146e:	f000 f815 	bl	800149c <Motor_Short_Brake>
+        actual_pwm_l = 0.0f;
+ 8001472:	4b08      	ldr	r3, [pc, #32]	@ (8001494 <Motion_SysTick_Handler_5ms+0x768>)
+ 8001474:	f04f 0200 	mov.w	r2, #0
+ 8001478:	601a      	str	r2, [r3, #0]
+        actual_pwm_r = 0.0f;
+ 800147a:	4b07      	ldr	r3, [pc, #28]	@ (8001498 <Motion_SysTick_Handler_5ms+0x76c>)
+ 800147c:	f04f 0200 	mov.w	r2, #0
+ 8001480:	601a      	str	r2, [r3, #0]
+ 8001482:	e000      	b.n	8001486 <Motion_SysTick_Handler_5ms+0x75a>
+    if (!motion_ready) return;
+ 8001484:	bf00      	nop
+    }
+}
+ 8001486:	3780      	adds	r7, #128	@ 0x80
+ 8001488:	46bd      	mov	sp, r7
+ 800148a:	ecbd 8b02 	vpop	{d8}
+ 800148e:	bd80      	pop	{r7, pc}
+ 8001490:	200000d9 	.word	0x200000d9
+ 8001494:	200000f0 	.word	0x200000f0
+ 8001498:	200000f4 	.word	0x200000f4
+
+0800149c <Motor_Short_Brake>:
+}
+
+/**
+ * @brief Phanh điện từ khóa cứng 2 bánh ngay lập tức
+ */
+void Motor_Short_Brake(void) {
+ 800149c:	b480      	push	{r7}
+ 800149e:	af00      	add	r7, sp, #0
+    MOTOR_L_BRAKE();
+ 80014a0:	4b0a      	ldr	r3, [pc, #40]	@ (80014cc <Motor_Short_Brake+0x30>)
+ 80014a2:	f241 0202 	movw	r2, #4098	@ 0x1002
+ 80014a6:	619a      	str	r2, [r3, #24]
+    MOTOR_R_BRAKE();
+ 80014a8:	4b09      	ldr	r3, [pc, #36]	@ (80014d0 <Motor_Short_Brake+0x34>)
+ 80014aa:	f44f 62c0 	mov.w	r2, #1536	@ 0x600
+ 80014ae:	619a      	str	r2, [r3, #24]
+    TIM1->CCR4 = PWM_PERIOD_ARR;
+ 80014b0:	4b08      	ldr	r3, [pc, #32]	@ (80014d4 <Motor_Short_Brake+0x38>)
+ 80014b2:	f240 623f 	movw	r2, #1599	@ 0x63f
+ 80014b6:	641a      	str	r2, [r3, #64]	@ 0x40
+    TIM1->CCR1 = PWM_PERIOD_ARR;
+ 80014b8:	4b06      	ldr	r3, [pc, #24]	@ (80014d4 <Motor_Short_Brake+0x38>)
+ 80014ba:	f240 623f 	movw	r2, #1599	@ 0x63f
+ 80014be:	635a      	str	r2, [r3, #52]	@ 0x34
+}
+ 80014c0:	bf00      	nop
+ 80014c2:	46bd      	mov	sp, r7
+ 80014c4:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 80014c8:	4770      	bx	lr
+ 80014ca:	bf00      	nop
+ 80014cc:	40020000 	.word	0x40020000
+ 80014d0:	40020400 	.word	0x40020400
+ 80014d4:	40010000 	.word	0x40010000
+
+080014d8 <Motor_Set_Speeds>:
+/**
+ * @brief Điều khiển tốc độ và chiều quay 2 động cơ
+ * @param left_pwm:  -1400 đến +1400 (Dương: Tiến, Âm: Lùi, 0: Phanh)
+ * @param right_pwm: -1400 đến +1400 (Dương: Tiến, Âm: Lùi, 0: Phanh)
+ */
+void Motor_Set_Speeds(int16_t left_pwm, int16_t right_pwm) {
+ 80014d8:	b480      	push	{r7}
+ 80014da:	b085      	sub	sp, #20
+ 80014dc:	af00      	add	r7, sp, #0
+ 80014de:	4603      	mov	r3, r0
+ 80014e0:	460a      	mov	r2, r1
+ 80014e2:	80fb      	strh	r3, [r7, #6]
+ 80014e4:	4613      	mov	r3, r2
+ 80014e6:	80bb      	strh	r3, [r7, #4]
+    // --- Xử lý Bánh Trái (TIM1_CH4 - PA11) ---
+    if (left_pwm == 0) {
+ 80014e8:	f9b7 3006 	ldrsh.w	r3, [r7, #6]
+ 80014ec:	2b00      	cmp	r3, #0
+ 80014ee:	d108      	bne.n	8001502 <Motor_Set_Speeds+0x2a>
+        MOTOR_L_BRAKE();
+ 80014f0:	4b2e      	ldr	r3, [pc, #184]	@ (80015ac <Motor_Set_Speeds+0xd4>)
+ 80014f2:	f241 0202 	movw	r2, #4098	@ 0x1002
+ 80014f6:	619a      	str	r2, [r3, #24]
+        TIM1->CCR4 = PWM_PERIOD_ARR;
+ 80014f8:	4b2d      	ldr	r3, [pc, #180]	@ (80015b0 <Motor_Set_Speeds+0xd8>)
+ 80014fa:	f240 623f 	movw	r2, #1599	@ 0x63f
+ 80014fe:	641a      	str	r2, [r3, #64]	@ 0x40
+ 8001500:	e020      	b.n	8001544 <Motor_Set_Speeds+0x6c>
+    } else {
+        uint32_t duty_l = (uint32_t)(left_pwm > 0 ? left_pwm : -left_pwm);
+ 8001502:	f9b7 3006 	ldrsh.w	r3, [r7, #6]
+ 8001506:	2b00      	cmp	r3, #0
+ 8001508:	dd02      	ble.n	8001510 <Motor_Set_Speeds+0x38>
+ 800150a:	f9b7 3006 	ldrsh.w	r3, [r7, #6]
+ 800150e:	e002      	b.n	8001516 <Motor_Set_Speeds+0x3e>
+ 8001510:	f9b7 3006 	ldrsh.w	r3, [r7, #6]
+ 8001514:	425b      	negs	r3, r3
+ 8001516:	60fb      	str	r3, [r7, #12]
+        if (duty_l > PWM_MAX_LIMIT) duty_l = PWM_MAX_LIMIT;
+ 8001518:	68fb      	ldr	r3, [r7, #12]
+ 800151a:	f5b3 6faf 	cmp.w	r3, #1400	@ 0x578
+ 800151e:	d902      	bls.n	8001526 <Motor_Set_Speeds+0x4e>
+ 8001520:	f44f 63af 	mov.w	r3, #1400	@ 0x578
+ 8001524:	60fb      	str	r3, [r7, #12]
+
+        if (left_pwm > 0) MOTOR_L_FWD();
+ 8001526:	f9b7 3006 	ldrsh.w	r3, [r7, #6]
+ 800152a:	2b00      	cmp	r3, #0
+ 800152c:	dd04      	ble.n	8001538 <Motor_Set_Speeds+0x60>
+ 800152e:	4b1f      	ldr	r3, [pc, #124]	@ (80015ac <Motor_Set_Speeds+0xd4>)
+ 8001530:	f44f 3204 	mov.w	r2, #135168	@ 0x21000
+ 8001534:	619a      	str	r2, [r3, #24]
+ 8001536:	e002      	b.n	800153e <Motor_Set_Speeds+0x66>
+        else              MOTOR_L_REV();
+ 8001538:	4b1c      	ldr	r3, [pc, #112]	@ (80015ac <Motor_Set_Speeds+0xd4>)
+ 800153a:	4a1e      	ldr	r2, [pc, #120]	@ (80015b4 <Motor_Set_Speeds+0xdc>)
+ 800153c:	619a      	str	r2, [r3, #24]
+
+        TIM1->CCR4 = duty_l;
+ 800153e:	4a1c      	ldr	r2, [pc, #112]	@ (80015b0 <Motor_Set_Speeds+0xd8>)
+ 8001540:	68fb      	ldr	r3, [r7, #12]
+ 8001542:	6413      	str	r3, [r2, #64]	@ 0x40
+    }
+
+    // --- Xử lý Bánh Phải (TIM1_CH1 - PA8) ---
+    if (right_pwm == 0) {
+ 8001544:	f9b7 3004 	ldrsh.w	r3, [r7, #4]
+ 8001548:	2b00      	cmp	r3, #0
+ 800154a:	d108      	bne.n	800155e <Motor_Set_Speeds+0x86>
+        MOTOR_R_BRAKE();
+ 800154c:	4b1a      	ldr	r3, [pc, #104]	@ (80015b8 <Motor_Set_Speeds+0xe0>)
+ 800154e:	f44f 62c0 	mov.w	r2, #1536	@ 0x600
+ 8001552:	619a      	str	r2, [r3, #24]
+        TIM1->CCR1 = PWM_PERIOD_ARR;
+ 8001554:	4b16      	ldr	r3, [pc, #88]	@ (80015b0 <Motor_Set_Speeds+0xd8>)
+ 8001556:	f240 623f 	movw	r2, #1599	@ 0x63f
+ 800155a:	635a      	str	r2, [r3, #52]	@ 0x34
+        if (right_pwm > 0) MOTOR_R_FWD();
+        else               MOTOR_R_REV();
+
+        TIM1->CCR1 = duty_r;
+    }
+}
+ 800155c:	e01f      	b.n	800159e <Motor_Set_Speeds+0xc6>
+        uint32_t duty_r = (uint32_t)(right_pwm > 0 ? right_pwm : -right_pwm);
+ 800155e:	f9b7 3004 	ldrsh.w	r3, [r7, #4]
+ 8001562:	2b00      	cmp	r3, #0
+ 8001564:	dd02      	ble.n	800156c <Motor_Set_Speeds+0x94>
+ 8001566:	f9b7 3004 	ldrsh.w	r3, [r7, #4]
+ 800156a:	e002      	b.n	8001572 <Motor_Set_Speeds+0x9a>
+ 800156c:	f9b7 3004 	ldrsh.w	r3, [r7, #4]
+ 8001570:	425b      	negs	r3, r3
+ 8001572:	60bb      	str	r3, [r7, #8]
+        if (duty_r > PWM_MAX_LIMIT) duty_r = PWM_MAX_LIMIT;
+ 8001574:	68bb      	ldr	r3, [r7, #8]
+ 8001576:	f5b3 6faf 	cmp.w	r3, #1400	@ 0x578
+ 800157a:	d902      	bls.n	8001582 <Motor_Set_Speeds+0xaa>
+ 800157c:	f44f 63af 	mov.w	r3, #1400	@ 0x578
+ 8001580:	60bb      	str	r3, [r7, #8]
+        if (right_pwm > 0) MOTOR_R_FWD();
+ 8001582:	f9b7 3004 	ldrsh.w	r3, [r7, #4]
+ 8001586:	2b00      	cmp	r3, #0
+ 8001588:	dd03      	ble.n	8001592 <Motor_Set_Speeds+0xba>
+ 800158a:	4b0b      	ldr	r3, [pc, #44]	@ (80015b8 <Motor_Set_Speeds+0xe0>)
+ 800158c:	4a0b      	ldr	r2, [pc, #44]	@ (80015bc <Motor_Set_Speeds+0xe4>)
+ 800158e:	619a      	str	r2, [r3, #24]
+ 8001590:	e002      	b.n	8001598 <Motor_Set_Speeds+0xc0>
+        else               MOTOR_R_REV();
+ 8001592:	4b09      	ldr	r3, [pc, #36]	@ (80015b8 <Motor_Set_Speeds+0xe0>)
+ 8001594:	4a0a      	ldr	r2, [pc, #40]	@ (80015c0 <Motor_Set_Speeds+0xe8>)
+ 8001596:	619a      	str	r2, [r3, #24]
+        TIM1->CCR1 = duty_r;
+ 8001598:	4a05      	ldr	r2, [pc, #20]	@ (80015b0 <Motor_Set_Speeds+0xd8>)
+ 800159a:	68bb      	ldr	r3, [r7, #8]
+ 800159c:	6353      	str	r3, [r2, #52]	@ 0x34
+}
+ 800159e:	bf00      	nop
+ 80015a0:	3714      	adds	r7, #20
+ 80015a2:	46bd      	mov	sp, r7
+ 80015a4:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 80015a8:	4770      	bx	lr
+ 80015aa:	bf00      	nop
+ 80015ac:	40020000 	.word	0x40020000
+ 80015b0:	40010000 	.word	0x40010000
+ 80015b4:	10000002 	.word	0x10000002
+ 80015b8:	40020400 	.word	0x40020400
+ 80015bc:	04000200 	.word	0x04000200
+ 80015c0:	02000400 	.word	0x02000400
+
+080015c4 <MPU_Wrap_To_Pi>:
+static float prev_gz_rad_s   = 0.0f;
+
+/**
+ * @brief Chuẩn hóa góc bất kỳ về đúng đoạn [-pi, pi]
+ */
+float MPU_Wrap_To_Pi(float angle_rad) {
+ 80015c4:	b480      	push	{r7}
+ 80015c6:	b083      	sub	sp, #12
+ 80015c8:	af00      	add	r7, sp, #0
+ 80015ca:	ed87 0a01 	vstr	s0, [r7, #4]
+    while (angle_rad > MPU_PI)  angle_rad -= MPU_TWO_PI;
+ 80015ce:	e007      	b.n	80015e0 <MPU_Wrap_To_Pi+0x1c>
+ 80015d0:	edd7 7a01 	vldr	s15, [r7, #4]
+ 80015d4:	ed9f 7a15 	vldr	s14, [pc, #84]	@ 800162c <MPU_Wrap_To_Pi+0x68>
+ 80015d8:	ee77 7ac7 	vsub.f32	s15, s15, s14
+ 80015dc:	edc7 7a01 	vstr	s15, [r7, #4]
+ 80015e0:	edd7 7a01 	vldr	s15, [r7, #4]
+ 80015e4:	ed9f 7a12 	vldr	s14, [pc, #72]	@ 8001630 <MPU_Wrap_To_Pi+0x6c>
+ 80015e8:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 80015ec:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 80015f0:	dcee      	bgt.n	80015d0 <MPU_Wrap_To_Pi+0xc>
+    while (angle_rad < -MPU_PI) angle_rad += MPU_TWO_PI;
+ 80015f2:	e007      	b.n	8001604 <MPU_Wrap_To_Pi+0x40>
+ 80015f4:	edd7 7a01 	vldr	s15, [r7, #4]
+ 80015f8:	ed9f 7a0c 	vldr	s14, [pc, #48]	@ 800162c <MPU_Wrap_To_Pi+0x68>
+ 80015fc:	ee77 7a87 	vadd.f32	s15, s15, s14
+ 8001600:	edc7 7a01 	vstr	s15, [r7, #4]
+ 8001604:	edd7 7a01 	vldr	s15, [r7, #4]
+ 8001608:	ed9f 7a0a 	vldr	s14, [pc, #40]	@ 8001634 <MPU_Wrap_To_Pi+0x70>
+ 800160c:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 8001610:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8001614:	d4ee      	bmi.n	80015f4 <MPU_Wrap_To_Pi+0x30>
+    return angle_rad;
+ 8001616:	687b      	ldr	r3, [r7, #4]
+ 8001618:	ee07 3a90 	vmov	s15, r3
+}
+ 800161c:	eeb0 0a67 	vmov.f32	s0, s15
+ 8001620:	370c      	adds	r7, #12
+ 8001622:	46bd      	mov	sp, r7
+ 8001624:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 8001628:	4770      	bx	lr
+ 800162a:	bf00      	nop
+ 800162c:	40c90fdb 	.word	0x40c90fdb
+ 8001630:	40490fdb 	.word	0x40490fdb
+ 8001634:	c0490fdb 	.word	0xc0490fdb
+
+08001638 <SPI2_Transfer>:
+
+static void mpu_delay_loop(volatile uint32_t count) {
+    while (count--) { __NOP(); }
+}
+
+static uint8_t SPI2_Transfer(uint8_t data) {
+ 8001638:	b480      	push	{r7}
+ 800163a:	b083      	sub	sp, #12
+ 800163c:	af00      	add	r7, sp, #0
+ 800163e:	4603      	mov	r3, r0
+ 8001640:	71fb      	strb	r3, [r7, #7]
+    while (!(SPI2->SR & SPI_SR_TXE));
+ 8001642:	bf00      	nop
+ 8001644:	4b0c      	ldr	r3, [pc, #48]	@ (8001678 <SPI2_Transfer+0x40>)
+ 8001646:	689b      	ldr	r3, [r3, #8]
+ 8001648:	f003 0302 	and.w	r3, r3, #2
+ 800164c:	2b00      	cmp	r3, #0
+ 800164e:	d0f9      	beq.n	8001644 <SPI2_Transfer+0xc>
+    *((__IO uint8_t *)&SPI2->DR) = data;
+ 8001650:	4a0a      	ldr	r2, [pc, #40]	@ (800167c <SPI2_Transfer+0x44>)
+ 8001652:	79fb      	ldrb	r3, [r7, #7]
+ 8001654:	7013      	strb	r3, [r2, #0]
+    while (!(SPI2->SR & SPI_SR_RXNE));
+ 8001656:	bf00      	nop
+ 8001658:	4b07      	ldr	r3, [pc, #28]	@ (8001678 <SPI2_Transfer+0x40>)
+ 800165a:	689b      	ldr	r3, [r3, #8]
+ 800165c:	f003 0301 	and.w	r3, r3, #1
+ 8001660:	2b00      	cmp	r3, #0
+ 8001662:	d0f9      	beq.n	8001658 <SPI2_Transfer+0x20>
+    return *((__IO uint8_t *)&SPI2->DR);
+ 8001664:	4b05      	ldr	r3, [pc, #20]	@ (800167c <SPI2_Transfer+0x44>)
+ 8001666:	781b      	ldrb	r3, [r3, #0]
+ 8001668:	b2db      	uxtb	r3, r3
+}
+ 800166a:	4618      	mov	r0, r3
+ 800166c:	370c      	adds	r7, #12
+ 800166e:	46bd      	mov	sp, r7
+ 8001670:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 8001674:	4770      	bx	lr
+ 8001676:	bf00      	nop
+ 8001678:	40003800 	.word	0x40003800
+ 800167c:	4000380c 	.word	0x4000380c
+
+08001680 <MPU_Read_Raw_GZ>:
+    MPU_Write_Reg(MPU_REG_CONFIG, 0x03);      // DLPF = 41Hz
+    MPU_Write_Reg(MPU_REG_SMPLRT_DIV, 0x04);  // 200Hz
+    MPU_Write_Reg(MPU_REG_GYRO_CONFIG, 0x18); // +-2000 dps
+}
+
+static int16_t MPU_Read_Raw_GZ(void) {
+ 8001680:	b580      	push	{r7, lr}
+ 8001682:	b082      	sub	sp, #8
+ 8001684:	af00      	add	r7, sp, #0
+    uint8_t h, l;
+    MPU_CS_LOW();
+ 8001686:	4b10      	ldr	r3, [pc, #64]	@ (80016c8 <MPU_Read_Raw_GZ+0x48>)
+ 8001688:	f04f 5280 	mov.w	r2, #268435456	@ 0x10000000
+ 800168c:	619a      	str	r2, [r3, #24]
+    SPI2_Transfer(MPU_REG_GYRO_ZOUT_H | 0x80);
+ 800168e:	20c7      	movs	r0, #199	@ 0xc7
+ 8001690:	f7ff ffd2 	bl	8001638 <SPI2_Transfer>
+    h = SPI2_Transfer(0xFF);
+ 8001694:	20ff      	movs	r0, #255	@ 0xff
+ 8001696:	f7ff ffcf 	bl	8001638 <SPI2_Transfer>
+ 800169a:	4603      	mov	r3, r0
+ 800169c:	71fb      	strb	r3, [r7, #7]
+    l = SPI2_Transfer(0xFF);
+ 800169e:	20ff      	movs	r0, #255	@ 0xff
+ 80016a0:	f7ff ffca 	bl	8001638 <SPI2_Transfer>
+ 80016a4:	4603      	mov	r3, r0
+ 80016a6:	71bb      	strb	r3, [r7, #6]
+    MPU_CS_HIGH();
+ 80016a8:	4b07      	ldr	r3, [pc, #28]	@ (80016c8 <MPU_Read_Raw_GZ+0x48>)
+ 80016aa:	f44f 5280 	mov.w	r2, #4096	@ 0x1000
+ 80016ae:	619a      	str	r2, [r3, #24]
+    return (int16_t)((h << 8) | l);
+ 80016b0:	79fb      	ldrb	r3, [r7, #7]
+ 80016b2:	b21b      	sxth	r3, r3
+ 80016b4:	021b      	lsls	r3, r3, #8
+ 80016b6:	b21a      	sxth	r2, r3
+ 80016b8:	79bb      	ldrb	r3, [r7, #6]
+ 80016ba:	b21b      	sxth	r3, r3
+ 80016bc:	4313      	orrs	r3, r2
+ 80016be:	b21b      	sxth	r3, r3
+}
+ 80016c0:	4618      	mov	r0, r3
+ 80016c2:	3708      	adds	r7, #8
+ 80016c4:	46bd      	mov	sp, r7
+ 80016c6:	bd80      	pop	{r7, pc}
+ 80016c8:	40020400 	.word	0x40020400
+
+080016cc <MPU_Get_Calibrated_GZ_RadS>:
+}
+
+/**
+ * @brief Đọc vận tốc góc trục Z theo đơn vị Radian/giây (rad/s)
+ */
+float MPU_Get_Calibrated_GZ_RadS(void) {
+ 80016cc:	b580      	push	{r7, lr}
+ 80016ce:	b084      	sub	sp, #16
+ 80016d0:	af00      	add	r7, sp, #0
+    float raw = (float)MPU_Read_Raw_GZ();
+ 80016d2:	f7ff ffd5 	bl	8001680 <MPU_Read_Raw_GZ>
+ 80016d6:	4603      	mov	r3, r0
+ 80016d8:	ee07 3a90 	vmov	s15, r3
+ 80016dc:	eef8 7ae7 	vcvt.f32.s32	s15, s15
+ 80016e0:	edc7 7a02 	vstr	s15, [r7, #8]
+    float dps = (raw - gyro_z_bias) / GYRO_SENSITIVITY_LSB;
+ 80016e4:	4b15      	ldr	r3, [pc, #84]	@ (800173c <MPU_Get_Calibrated_GZ_RadS+0x70>)
+ 80016e6:	edd3 7a00 	vldr	s15, [r3]
+ 80016ea:	ed97 7a02 	vldr	s14, [r7, #8]
+ 80016ee:	ee37 7a67 	vsub.f32	s14, s14, s15
+ 80016f2:	eddf 6a13 	vldr	s13, [pc, #76]	@ 8001740 <MPU_Get_Calibrated_GZ_RadS+0x74>
+ 80016f6:	eec7 7a26 	vdiv.f32	s15, s14, s13
+ 80016fa:	edc7 7a01 	vstr	s15, [r7, #4]
+    float rad_s = dps * DEG_TO_RAD;
+ 80016fe:	edd7 7a01 	vldr	s15, [r7, #4]
+ 8001702:	ed9f 7a10 	vldr	s14, [pc, #64]	@ 8001744 <MPU_Get_Calibrated_GZ_RadS+0x78>
+ 8001706:	ee67 7a87 	vmul.f32	s15, s15, s14
+ 800170a:	edc7 7a03 	vstr	s15, [r7, #12]
+
+    if (fabsf(rad_s) < GYRO_DEADBAND_RAD_S) {
+ 800170e:	edd7 7a03 	vldr	s15, [r7, #12]
+ 8001712:	eef0 7ae7 	vabs.f32	s15, s15
+ 8001716:	ed9f 7a0c 	vldr	s14, [pc, #48]	@ 8001748 <MPU_Get_Calibrated_GZ_RadS+0x7c>
+ 800171a:	eef4 7ac7 	vcmpe.f32	s15, s14
+ 800171e:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8001722:	d502      	bpl.n	800172a <MPU_Get_Calibrated_GZ_RadS+0x5e>
+        rad_s = 0.0f;
+ 8001724:	f04f 0300 	mov.w	r3, #0
+ 8001728:	60fb      	str	r3, [r7, #12]
+    }
+    return rad_s;
+ 800172a:	68fb      	ldr	r3, [r7, #12]
+ 800172c:	ee07 3a90 	vmov	s15, r3
+}
+ 8001730:	eeb0 0a67 	vmov.f32	s0, s15
+ 8001734:	3710      	adds	r7, #16
+ 8001736:	46bd      	mov	sp, r7
+ 8001738:	bd80      	pop	{r7, pc}
+ 800173a:	bf00      	nop
+ 800173c:	20000150 	.word	0x20000150
+ 8001740:	41833333 	.word	0x41833333
+ 8001744:	3c8efa35 	.word	0x3c8efa35
+ 8001748:	3bab92c0 	.word	0x3bab92c0
+
+0800174c <MPU_Update_Angle>:
+
+/**
+ * @brief Tích phân hình thang và giới hạn góc luôn nằm trong [-pi, pi]
+ */
+void MPU_Update_Angle(float dt_sec) {
+ 800174c:	b580      	push	{r7, lr}
+ 800174e:	b084      	sub	sp, #16
+ 8001750:	af00      	add	r7, sp, #0
+ 8001752:	ed87 0a01 	vstr	s0, [r7, #4]
+    live_gz_rad_s = MPU_Get_Calibrated_GZ_RadS();
+ 8001756:	f7ff ffb9 	bl	80016cc <MPU_Get_Calibrated_GZ_RadS>
+ 800175a:	eef0 7a40 	vmov.f32	s15, s0
+ 800175e:	4b1f      	ldr	r3, [pc, #124]	@ (80017dc <MPU_Update_Angle+0x90>)
+ 8001760:	edc3 7a00 	vstr	s15, [r3]
+
+    // Tích phân hình thang (đổi dấu trừ theo chiều gắn cảm biến)
+    float delta_rad = -((prev_gz_rad_s + live_gz_rad_s) * 0.5f) * dt_sec;
+ 8001764:	4b1e      	ldr	r3, [pc, #120]	@ (80017e0 <MPU_Update_Angle+0x94>)
+ 8001766:	ed93 7a00 	vldr	s14, [r3]
+ 800176a:	4b1c      	ldr	r3, [pc, #112]	@ (80017dc <MPU_Update_Angle+0x90>)
+ 800176c:	edd3 7a00 	vldr	s15, [r3]
+ 8001770:	ee77 7a27 	vadd.f32	s15, s14, s15
+ 8001774:	eeb6 7a00 	vmov.f32	s14, #96	@ 0x3f000000  0.5
+ 8001778:	ee67 7a87 	vmul.f32	s15, s15, s14
+ 800177c:	eef1 7a67 	vneg.f32	s15, s15
+ 8001780:	ed97 7a01 	vldr	s14, [r7, #4]
+ 8001784:	ee67 7a27 	vmul.f32	s15, s14, s15
+ 8001788:	edc7 7a03 	vstr	s15, [r7, #12]
+    prev_gz_rad_s = live_gz_rad_s;
+ 800178c:	4b13      	ldr	r3, [pc, #76]	@ (80017dc <MPU_Update_Angle+0x90>)
+ 800178e:	681b      	ldr	r3, [r3, #0]
+ 8001790:	4a13      	ldr	r2, [pc, #76]	@ (80017e0 <MPU_Update_Angle+0x94>)
+ 8001792:	6013      	str	r3, [r2, #0]
+
+    // Luôn ép góc trong phạm vi [-pi, pi]
+    mpu_yaw_rad  = MPU_Wrap_To_Pi(mpu_yaw_rad + delta_rad);
+ 8001794:	4b13      	ldr	r3, [pc, #76]	@ (80017e4 <MPU_Update_Angle+0x98>)
+ 8001796:	ed93 7a00 	vldr	s14, [r3]
+ 800179a:	edd7 7a03 	vldr	s15, [r7, #12]
+ 800179e:	ee77 7a27 	vadd.f32	s15, s14, s15
+ 80017a2:	eeb0 0a67 	vmov.f32	s0, s15
+ 80017a6:	f7ff ff0d 	bl	80015c4 <MPU_Wrap_To_Pi>
+ 80017aa:	eef0 7a40 	vmov.f32	s15, s0
+ 80017ae:	4b0d      	ldr	r3, [pc, #52]	@ (80017e4 <MPU_Update_Angle+0x98>)
+ 80017b0:	edc3 7a00 	vstr	s15, [r3]
+    mpu_turn_rad = MPU_Wrap_To_Pi(mpu_turn_rad + delta_rad);
+ 80017b4:	4b0c      	ldr	r3, [pc, #48]	@ (80017e8 <MPU_Update_Angle+0x9c>)
+ 80017b6:	ed93 7a00 	vldr	s14, [r3]
+ 80017ba:	edd7 7a03 	vldr	s15, [r7, #12]
+ 80017be:	ee77 7a27 	vadd.f32	s15, s14, s15
+ 80017c2:	eeb0 0a67 	vmov.f32	s0, s15
+ 80017c6:	f7ff fefd 	bl	80015c4 <MPU_Wrap_To_Pi>
+ 80017ca:	eef0 7a40 	vmov.f32	s15, s0
+ 80017ce:	4b06      	ldr	r3, [pc, #24]	@ (80017e8 <MPU_Update_Angle+0x9c>)
+ 80017d0:	edc3 7a00 	vstr	s15, [r3]
+}
+ 80017d4:	bf00      	nop
+ 80017d6:	3710      	adds	r7, #16
+ 80017d8:	46bd      	mov	sp, r7
+ 80017da:	bd80      	pop	{r7, pc}
+ 80017dc:	20000144 	.word	0x20000144
+ 80017e0:	20000154 	.word	0x20000154
+ 80017e4:	20000148 	.word	0x20000148
+ 80017e8:	2000014c 	.word	0x2000014c
+
+080017ec <SysTick_Handler>:
+/* USER CODE END Includes */
+// Biến đếm thời gian hệ thống chuẩn thanh ghi (1 tick = 5ms)
+
+
+void SysTick_Handler(void)
+{
+ 80017ec:	b580      	push	{r7, lr}
+ 80017ee:	af00      	add	r7, sp, #0
+  /* USER CODE BEGIN SysTick_IRQn 0 */
+  Motion_SysTick_Handler_5ms();
+ 80017f0:	f7ff fa9c 	bl	8000d2c <Motion_SysTick_Handler_5ms>
+  /* USER CODE END SysTick_IRQn 0 */
+
+  HAL_IncTick();
+ 80017f4:	f000 f8c6 	bl	8001984 <HAL_IncTick>
+
+  /* USER CODE BEGIN SysTick_IRQn 1 */
+
+  /* USER CODE END SysTick_IRQn 1 */
+}
+ 80017f8:	bf00      	nop
+ 80017fa:	bd80      	pop	{r7, pc}
+
+080017fc <NMI_Handler>:
+/******************************************************************************/
+/**
+  * @brief This function handles Non maskable interrupt.
+  */
+void NMI_Handler(void)
+{
+ 80017fc:	b480      	push	{r7}
+ 80017fe:	af00      	add	r7, sp, #0
+  /* USER CODE BEGIN NonMaskableInt_IRQn 0 */
+
+  /* USER CODE END NonMaskableInt_IRQn 0 */
+  /* USER CODE BEGIN NonMaskableInt_IRQn 1 */
+   while (1)
+ 8001800:	bf00      	nop
+ 8001802:	e7fd      	b.n	8001800 <NMI_Handler+0x4>
+
+08001804 <HardFault_Handler>:
+
+/**
+  * @brief This function handles Hard fault interrupt.
+  */
+void HardFault_Handler(void)
+{
+ 8001804:	b480      	push	{r7}
+ 8001806:	af00      	add	r7, sp, #0
+  /* USER CODE BEGIN HardFault_IRQn 0 */
+
+  /* USER CODE END HardFault_IRQn 0 */
+  while (1)
+ 8001808:	bf00      	nop
+ 800180a:	e7fd      	b.n	8001808 <HardFault_Handler+0x4>
+
+0800180c <MemManage_Handler>:
+
+/**
+  * @brief This function handles Memory management fault.
+  */
+void MemManage_Handler(void)
+{
+ 800180c:	b480      	push	{r7}
+ 800180e:	af00      	add	r7, sp, #0
+  /* USER CODE BEGIN MemoryManagement_IRQn 0 */
+
+  /* USER CODE END MemoryManagement_IRQn 0 */
+  while (1)
+ 8001810:	bf00      	nop
+ 8001812:	e7fd      	b.n	8001810 <MemManage_Handler+0x4>
+
+08001814 <BusFault_Handler>:
+
+/**
+  * @brief This function handles Pre-fetch fault, memory access fault.
+  */
+void BusFault_Handler(void)
+{
+ 8001814:	b480      	push	{r7}
+ 8001816:	af00      	add	r7, sp, #0
+  /* USER CODE BEGIN BusFault_IRQn 0 */
+
+  /* USER CODE END BusFault_IRQn 0 */
+  while (1)
+ 8001818:	bf00      	nop
+ 800181a:	e7fd      	b.n	8001818 <BusFault_Handler+0x4>
+
+0800181c <UsageFault_Handler>:
+
+/**
+  * @brief This function handles Undefined instruction or illegal state.
+  */
+void UsageFault_Handler(void)
+{
+ 800181c:	b480      	push	{r7}
+ 800181e:	af00      	add	r7, sp, #0
+  /* USER CODE BEGIN UsageFault_IRQn 0 */
+
+  /* USER CODE END UsageFault_IRQn 0 */
+  while (1)
+ 8001820:	bf00      	nop
+ 8001822:	e7fd      	b.n	8001820 <UsageFault_Handler+0x4>
+
+08001824 <SVC_Handler>:
+
+/**
+  * @brief This function handles System service call via SWI instruction.
+  */
+void SVC_Handler(void)
+{
+ 8001824:	b480      	push	{r7}
+ 8001826:	af00      	add	r7, sp, #0
+
+  /* USER CODE END SVCall_IRQn 0 */
+  /* USER CODE BEGIN SVCall_IRQn 1 */
+
+  /* USER CODE END SVCall_IRQn 1 */
+}
+ 8001828:	bf00      	nop
+ 800182a:	46bd      	mov	sp, r7
+ 800182c:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 8001830:	4770      	bx	lr
+
+08001832 <DebugMon_Handler>:
+
+/**
+  * @brief This function handles Debug monitor.
+  */
+void DebugMon_Handler(void)
+{
+ 8001832:	b480      	push	{r7}
+ 8001834:	af00      	add	r7, sp, #0
+
+  /* USER CODE END DebugMonitor_IRQn 0 */
+  /* USER CODE BEGIN DebugMonitor_IRQn 1 */
+
+  /* USER CODE END DebugMonitor_IRQn 1 */
+}
+ 8001836:	bf00      	nop
+ 8001838:	46bd      	mov	sp, r7
+ 800183a:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 800183e:	4770      	bx	lr
+
+08001840 <PendSV_Handler>:
+
+/**
+  * @brief This function handles Pendable request for system service.
+  */
+void PendSV_Handler(void)
+{
+ 8001840:	b480      	push	{r7}
+ 8001842:	af00      	add	r7, sp, #0
+
+  /* USER CODE END PendSV_IRQn 0 */
+  /* USER CODE BEGIN PendSV_IRQn 1 */
+
+  /* USER CODE END PendSV_IRQn 1 */
+}
+ 8001844:	bf00      	nop
+ 8001846:	46bd      	mov	sp, r7
+ 8001848:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 800184c:	4770      	bx	lr
+	...
+
+08001850 <SystemInit>:
+  *         configuration.
+  * @param  None
+  * @retval None
+  */
+void SystemInit(void)
+{
+ 8001850:	b480      	push	{r7}
+ 8001852:	af00      	add	r7, sp, #0
+  /* FPU settings ------------------------------------------------------------*/
+  #if (__FPU_PRESENT == 1) && (__FPU_USED == 1)
+    SCB->CPACR |= ((3UL << 10*2)|(3UL << 11*2));  /* set CP10 and CP11 Full Access */
+ 8001854:	4b06      	ldr	r3, [pc, #24]	@ (8001870 <SystemInit+0x20>)
+ 8001856:	f8d3 3088 	ldr.w	r3, [r3, #136]	@ 0x88
+ 800185a:	4a05      	ldr	r2, [pc, #20]	@ (8001870 <SystemInit+0x20>)
+ 800185c:	f443 0370 	orr.w	r3, r3, #15728640	@ 0xf00000
+ 8001860:	f8c2 3088 	str.w	r3, [r2, #136]	@ 0x88
+
+  /* Configure the Vector Table location -------------------------------------*/
+#if defined(USER_VECT_TAB_ADDRESS)
+  SCB->VTOR = VECT_TAB_BASE_ADDRESS | VECT_TAB_OFFSET; /* Vector Table Relocation in Internal SRAM */
+#endif /* USER_VECT_TAB_ADDRESS */
+}
+ 8001864:	bf00      	nop
+ 8001866:	46bd      	mov	sp, r7
+ 8001868:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 800186c:	4770      	bx	lr
+ 800186e:	bf00      	nop
+ 8001870:	e000ed00 	.word	0xe000ed00
+
+08001874 <UI_All_LEDs_Off>:
+	for (uint32_t i = 0; i < ms * 2666; i++) {
+		__NOP();
+	}
+}
+
+void UI_All_LEDs_Off(void) {
+ 8001874:	b480      	push	{r7}
+ 8001876:	af00      	add	r7, sp, #0
+	LED1_OFF();
+ 8001878:	4b0a      	ldr	r3, [pc, #40]	@ (80018a4 <UI_All_LEDs_Off+0x30>)
+ 800187a:	f44f 2280 	mov.w	r2, #262144	@ 0x40000
+ 800187e:	619a      	str	r2, [r3, #24]
+	LED2_OFF();
+ 8001880:	4b08      	ldr	r3, [pc, #32]	@ (80018a4 <UI_All_LEDs_Off+0x30>)
+ 8001882:	f44f 3200 	mov.w	r2, #131072	@ 0x20000
+ 8001886:	619a      	str	r2, [r3, #24]
+	LED3_OFF();
+ 8001888:	4b06      	ldr	r3, [pc, #24]	@ (80018a4 <UI_All_LEDs_Off+0x30>)
+ 800188a:	f44f 3280 	mov.w	r2, #65536	@ 0x10000
+ 800188e:	619a      	str	r2, [r3, #24]
+	LED4_OFF();
+ 8001890:	4b05      	ldr	r3, [pc, #20]	@ (80018a8 <UI_All_LEDs_Off+0x34>)
+ 8001892:	f44f 0200 	mov.w	r2, #8388608	@ 0x800000
+ 8001896:	619a      	str	r2, [r3, #24]
+}
+ 8001898:	bf00      	nop
+ 800189a:	46bd      	mov	sp, r7
+ 800189c:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 80018a0:	4770      	bx	lr
+ 80018a2:	bf00      	nop
+ 80018a4:	40020400 	.word	0x40020400
+ 80018a8:	40020000 	.word	0x40020000
+
+080018ac <UI_Init>:
+	LED2_ON();
+	LED3_ON();
+	LED4_ON();
+}
+
+void UI_Init(void) {
+ 80018ac:	b580      	push	{r7, lr}
+ 80018ae:	af00      	add	r7, sp, #0
+	// cấp xung cho GPIOA v GPIOB
+	RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN | RCC_AHB1ENR_GPIOBEN;
+ 80018b0:	4b1c      	ldr	r3, [pc, #112]	@ (8001924 <UI_Init+0x78>)
+ 80018b2:	6b1b      	ldr	r3, [r3, #48]	@ 0x30
+ 80018b4:	4a1b      	ldr	r2, [pc, #108]	@ (8001924 <UI_Init+0x78>)
+ 80018b6:	f043 0303 	orr.w	r3, r3, #3
+ 80018ba:	6313      	str	r3, [r2, #48]	@ 0x30
+
+	// cấu hình button: Input (00) + pull-up (01)
+	GPIOA->MODER &= ~(3U << (BUTTON_PIN * 2));
+ 80018bc:	4b1a      	ldr	r3, [pc, #104]	@ (8001928 <UI_Init+0x7c>)
+ 80018be:	681b      	ldr	r3, [r3, #0]
+ 80018c0:	4a19      	ldr	r2, [pc, #100]	@ (8001928 <UI_Init+0x7c>)
+ 80018c2:	f023 0303 	bic.w	r3, r3, #3
+ 80018c6:	6013      	str	r3, [r2, #0]
+	GPIOA->PUPDR &= ~(3U << (BUTTON_PIN * 2));
+ 80018c8:	4b17      	ldr	r3, [pc, #92]	@ (8001928 <UI_Init+0x7c>)
+ 80018ca:	68db      	ldr	r3, [r3, #12]
+ 80018cc:	4a16      	ldr	r2, [pc, #88]	@ (8001928 <UI_Init+0x7c>)
+ 80018ce:	f023 0303 	bic.w	r3, r3, #3
+ 80018d2:	60d3      	str	r3, [r2, #12]
+	GPIOA->PUPDR |=  (1U << (BUTTON_PIN * 2));
+ 80018d4:	4b14      	ldr	r3, [pc, #80]	@ (8001928 <UI_Init+0x7c>)
+ 80018d6:	68db      	ldr	r3, [r3, #12]
+ 80018d8:	4a13      	ldr	r2, [pc, #76]	@ (8001928 <UI_Init+0x7c>)
+ 80018da:	f043 0301 	orr.w	r3, r3, #1
+ 80018de:	60d3      	str	r3, [r2, #12]
+
+	// cấu hình led4: Output (01) + push-pull (01)
+	GPIOA->MODER &= ~(3U << (LED4_PIN * 2));
+ 80018e0:	4b11      	ldr	r3, [pc, #68]	@ (8001928 <UI_Init+0x7c>)
+ 80018e2:	681b      	ldr	r3, [r3, #0]
+ 80018e4:	4a10      	ldr	r2, [pc, #64]	@ (8001928 <UI_Init+0x7c>)
+ 80018e6:	f423 4340 	bic.w	r3, r3, #49152	@ 0xc000
+ 80018ea:	6013      	str	r3, [r2, #0]
+	GPIOA->MODER |=  (1U << (LED4_PIN * 2));
+ 80018ec:	4b0e      	ldr	r3, [pc, #56]	@ (8001928 <UI_Init+0x7c>)
+ 80018ee:	681b      	ldr	r3, [r3, #0]
+ 80018f0:	4a0d      	ldr	r2, [pc, #52]	@ (8001928 <UI_Init+0x7c>)
+ 80018f2:	f443 4380 	orr.w	r3, r3, #16384	@ 0x4000
+ 80018f6:	6013      	str	r3, [r2, #0]
+	GPIOA->OTYPER &= ~(3U << (LED4_PIN * 2));
+ 80018f8:	4b0b      	ldr	r3, [pc, #44]	@ (8001928 <UI_Init+0x7c>)
+ 80018fa:	685b      	ldr	r3, [r3, #4]
+ 80018fc:	4a0a      	ldr	r2, [pc, #40]	@ (8001928 <UI_Init+0x7c>)
+ 80018fe:	f423 4340 	bic.w	r3, r3, #49152	@ 0xc000
+ 8001902:	6053      	str	r3, [r2, #4]
+
+	// Cấu hình Led 1->3
+	GPIOB->MODER &= ~((3U << (LED1_PIN * 2)) | (3U << (LED2_PIN * 2)) | (3U << (LED3_PIN * 2)));
+ 8001904:	4b09      	ldr	r3, [pc, #36]	@ (800192c <UI_Init+0x80>)
+ 8001906:	681b      	ldr	r3, [r3, #0]
+ 8001908:	4a08      	ldr	r2, [pc, #32]	@ (800192c <UI_Init+0x80>)
+ 800190a:	f023 033f 	bic.w	r3, r3, #63	@ 0x3f
+ 800190e:	6013      	str	r3, [r2, #0]
+	GPIOB->MODER |=  ((1U << (LED1_PIN * 2)) | (1U << (LED2_PIN * 2)) | (1U << (LED3_PIN * 2)));
+ 8001910:	4b06      	ldr	r3, [pc, #24]	@ (800192c <UI_Init+0x80>)
+ 8001912:	681b      	ldr	r3, [r3, #0]
+ 8001914:	4a05      	ldr	r2, [pc, #20]	@ (800192c <UI_Init+0x80>)
+ 8001916:	f043 0315 	orr.w	r3, r3, #21
+ 800191a:	6013      	str	r3, [r2, #0]
+
+	UI_All_LEDs_Off();
+ 800191c:	f7ff ffaa 	bl	8001874 <UI_All_LEDs_Off>
+}
+ 8001920:	bf00      	nop
+ 8001922:	bd80      	pop	{r7, pc}
+ 8001924:	40023800 	.word	0x40023800
+ 8001928:	40020000 	.word	0x40020000
+ 800192c:	40020400 	.word	0x40020400
+
+08001930 <Reset_Handler>:
+
+    .section  .text.Reset_Handler
+  .weak  Reset_Handler
+  .type  Reset_Handler, %function
+Reset_Handler:  
+  ldr   sp, =_estack    		 /* set stack pointer */
+ 8001930:	f8df d034 	ldr.w	sp, [pc, #52]	@ 8001968 <LoopFillZerobss+0xe>
+
+/* Call the clock system initialization function.*/
+  bl  SystemInit   
+ 8001934:	f7ff ff8c 	bl	8001850 <SystemInit>
+
+/* Copy the data segment initializers from flash to SRAM */  
+  ldr r0, =_sdata
+ 8001938:	480c      	ldr	r0, [pc, #48]	@ (800196c <LoopFillZerobss+0x12>)
+  ldr r1, =_edata
+ 800193a:	490d      	ldr	r1, [pc, #52]	@ (8001970 <LoopFillZerobss+0x16>)
+  ldr r2, =_sidata
+ 800193c:	4a0d      	ldr	r2, [pc, #52]	@ (8001974 <LoopFillZerobss+0x1a>)
+  movs r3, #0
+ 800193e:	2300      	movs	r3, #0
+  b LoopCopyDataInit
+ 8001940:	e002      	b.n	8001948 <LoopCopyDataInit>
+
+08001942 <CopyDataInit>:
+
+CopyDataInit:
+  ldr r4, [r2, r3]
+ 8001942:	58d4      	ldr	r4, [r2, r3]
+  str r4, [r0, r3]
+ 8001944:	50c4      	str	r4, [r0, r3]
+  adds r3, r3, #4
+ 8001946:	3304      	adds	r3, #4
+
+08001948 <LoopCopyDataInit>:
+
+LoopCopyDataInit:
+  adds r4, r0, r3
+ 8001948:	18c4      	adds	r4, r0, r3
+  cmp r4, r1
+ 800194a:	428c      	cmp	r4, r1
+  bcc CopyDataInit
+ 800194c:	d3f9      	bcc.n	8001942 <CopyDataInit>
+  
+/* Zero fill the bss segment. */
+  ldr r2, =_sbss
+ 800194e:	4a0a      	ldr	r2, [pc, #40]	@ (8001978 <LoopFillZerobss+0x1e>)
+  ldr r4, =_ebss
+ 8001950:	4c0a      	ldr	r4, [pc, #40]	@ (800197c <LoopFillZerobss+0x22>)
+  movs r3, #0
+ 8001952:	2300      	movs	r3, #0
+  b LoopFillZerobss
+ 8001954:	e001      	b.n	800195a <LoopFillZerobss>
+
+08001956 <FillZerobss>:
+
+FillZerobss:
+  str  r3, [r2]
+ 8001956:	6013      	str	r3, [r2, #0]
+  adds r2, r2, #4
+ 8001958:	3204      	adds	r2, #4
+
+0800195a <LoopFillZerobss>:
+
+LoopFillZerobss:
+  cmp r2, r4
+ 800195a:	42a2      	cmp	r2, r4
+  bcc FillZerobss
+ 800195c:	d3fb      	bcc.n	8001956 <FillZerobss>
+
+/* Call static constructors */
+    bl __libc_init_array
+ 800195e:	f000 f82b 	bl	80019b8 <__libc_init_array>
+/* Call the application's entry point.*/
+  bl  main
+ 8001962:	f7ff f893 	bl	8000a8c <main>
+  bx  lr    
+ 8001966:	4770      	bx	lr
+  ldr   sp, =_estack    		 /* set stack pointer */
+ 8001968:	20020000 	.word	0x20020000
+  ldr r0, =_sdata
+ 800196c:	20000000 	.word	0x20000000
+  ldr r1, =_edata
+ 8001970:	20000054 	.word	0x20000054
+  ldr r2, =_sidata
+ 8001974:	08002990 	.word	0x08002990
+  ldr r2, =_sbss
+ 8001978:	20000054 	.word	0x20000054
+  ldr r4, =_ebss
+ 800197c:	20000294 	.word	0x20000294
+
+08001980 <ADC_IRQHandler>:
+ * @retval None       
+*/
+    .section  .text.Default_Handler,"ax",%progbits
+Default_Handler:
+Infinite_Loop:
+  b  Infinite_Loop
+ 8001980:	e7fe      	b.n	8001980 <ADC_IRQHandler>
+	...
+
+08001984 <HAL_IncTick>:
+ * @note This function is declared as __weak to be overwritten in case of other 
+  *      implementations in user file.
+  * @retval None
+  */
+__weak void HAL_IncTick(void)
+{
+ 8001984:	b480      	push	{r7}
+ 8001986:	af00      	add	r7, sp, #0
+  uwTick += uwTickFreq;
+ 8001988:	4b06      	ldr	r3, [pc, #24]	@ (80019a4 <HAL_IncTick+0x20>)
+ 800198a:	781b      	ldrb	r3, [r3, #0]
+ 800198c:	461a      	mov	r2, r3
+ 800198e:	4b06      	ldr	r3, [pc, #24]	@ (80019a8 <HAL_IncTick+0x24>)
+ 8001990:	681b      	ldr	r3, [r3, #0]
+ 8001992:	4413      	add	r3, r2
+ 8001994:	4a04      	ldr	r2, [pc, #16]	@ (80019a8 <HAL_IncTick+0x24>)
+ 8001996:	6013      	str	r3, [r2, #0]
+}
+ 8001998:	bf00      	nop
+ 800199a:	46bd      	mov	sp, r7
+ 800199c:	f85d 7b04 	ldr.w	r7, [sp], #4
+ 80019a0:	4770      	bx	lr
+ 80019a2:	bf00      	nop
+ 80019a4:	20000000 	.word	0x20000000
+ 80019a8:	20000158 	.word	0x20000158
+
+080019ac <__errno>:
+ 80019ac:	4b01      	ldr	r3, [pc, #4]	@ (80019b4 <__errno+0x8>)
+ 80019ae:	6818      	ldr	r0, [r3, #0]
+ 80019b0:	4770      	bx	lr
+ 80019b2:	bf00      	nop
+ 80019b4:	20000004 	.word	0x20000004
+
+080019b8 <__libc_init_array>:
+ 80019b8:	b570      	push	{r4, r5, r6, lr}
+ 80019ba:	4d0d      	ldr	r5, [pc, #52]	@ (80019f0 <__libc_init_array+0x38>)
+ 80019bc:	4c0d      	ldr	r4, [pc, #52]	@ (80019f4 <__libc_init_array+0x3c>)
+ 80019be:	1b64      	subs	r4, r4, r5
+ 80019c0:	10a4      	asrs	r4, r4, #2
+ 80019c2:	2600      	movs	r6, #0
+ 80019c4:	42a6      	cmp	r6, r4
+ 80019c6:	d109      	bne.n	80019dc <__libc_init_array+0x24>
+ 80019c8:	4d0b      	ldr	r5, [pc, #44]	@ (80019f8 <__libc_init_array+0x40>)
+ 80019ca:	4c0c      	ldr	r4, [pc, #48]	@ (80019fc <__libc_init_array+0x44>)
+ 80019cc:	f000 fde8 	bl	80025a0 <_init>
+ 80019d0:	1b64      	subs	r4, r4, r5
+ 80019d2:	10a4      	asrs	r4, r4, #2
+ 80019d4:	2600      	movs	r6, #0
+ 80019d6:	42a6      	cmp	r6, r4
+ 80019d8:	d105      	bne.n	80019e6 <__libc_init_array+0x2e>
+ 80019da:	bd70      	pop	{r4, r5, r6, pc}
+ 80019dc:	f855 3b04 	ldr.w	r3, [r5], #4
+ 80019e0:	4798      	blx	r3
+ 80019e2:	3601      	adds	r6, #1
+ 80019e4:	e7ee      	b.n	80019c4 <__libc_init_array+0xc>
+ 80019e6:	f855 3b04 	ldr.w	r3, [r5], #4
+ 80019ea:	4798      	blx	r3
+ 80019ec:	3601      	adds	r6, #1
+ 80019ee:	e7f2      	b.n	80019d6 <__libc_init_array+0x1e>
+ 80019f0:	08002988 	.word	0x08002988
+ 80019f4:	08002988 	.word	0x08002988
+ 80019f8:	08002988 	.word	0x08002988
+ 80019fc:	0800298c 	.word	0x0800298c
+
+08001a00 <sqrtf>:
+ 8001a00:	b508      	push	{r3, lr}
+ 8001a02:	ed2d 8b02 	vpush	{d8}
+ 8001a06:	eeb0 8a40 	vmov.f32	s16, s0
+ 8001a0a:	f000 f8db 	bl	8001bc4 <__ieee754_sqrtf>
+ 8001a0e:	eeb4 8a48 	vcmp.f32	s16, s16
+ 8001a12:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8001a16:	d60c      	bvs.n	8001a32 <sqrtf+0x32>
+ 8001a18:	eddf 8a07 	vldr	s17, [pc, #28]	@ 8001a38 <sqrtf+0x38>
+ 8001a1c:	eeb4 8ae8 	vcmpe.f32	s16, s17
+ 8001a20:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8001a24:	d505      	bpl.n	8001a32 <sqrtf+0x32>
+ 8001a26:	f7ff ffc1 	bl	80019ac <__errno>
+ 8001a2a:	ee88 0aa8 	vdiv.f32	s0, s17, s17
+ 8001a2e:	2321      	movs	r3, #33	@ 0x21
+ 8001a30:	6003      	str	r3, [r0, #0]
+ 8001a32:	ecbd 8b02 	vpop	{d8}
+ 8001a36:	bd08      	pop	{r3, pc}
+ 8001a38:	00000000 	.word	0x00000000
+
+08001a3c <cosf>:
+ 8001a3c:	ee10 3a10 	vmov	r3, s0
+ 8001a40:	b507      	push	{r0, r1, r2, lr}
+ 8001a42:	4a1e      	ldr	r2, [pc, #120]	@ (8001abc <cosf+0x80>)
+ 8001a44:	f023 4300 	bic.w	r3, r3, #2147483648	@ 0x80000000
+ 8001a48:	4293      	cmp	r3, r2
+ 8001a4a:	d806      	bhi.n	8001a5a <cosf+0x1e>
+ 8001a4c:	eddf 0a1c 	vldr	s1, [pc, #112]	@ 8001ac0 <cosf+0x84>
+ 8001a50:	b003      	add	sp, #12
+ 8001a52:	f85d eb04 	ldr.w	lr, [sp], #4
+ 8001a56:	f000 b8b9 	b.w	8001bcc <__kernel_cosf>
+ 8001a5a:	f1b3 4fff 	cmp.w	r3, #2139095040	@ 0x7f800000
+ 8001a5e:	d304      	bcc.n	8001a6a <cosf+0x2e>
+ 8001a60:	ee30 0a40 	vsub.f32	s0, s0, s0
+ 8001a64:	b003      	add	sp, #12
+ 8001a66:	f85d fb04 	ldr.w	pc, [sp], #4
+ 8001a6a:	4668      	mov	r0, sp
+ 8001a6c:	f000 f94e 	bl	8001d0c <__ieee754_rem_pio2f>
+ 8001a70:	f000 0003 	and.w	r0, r0, #3
+ 8001a74:	2801      	cmp	r0, #1
+ 8001a76:	d009      	beq.n	8001a8c <cosf+0x50>
+ 8001a78:	2802      	cmp	r0, #2
+ 8001a7a:	d010      	beq.n	8001a9e <cosf+0x62>
+ 8001a7c:	b9b0      	cbnz	r0, 8001aac <cosf+0x70>
+ 8001a7e:	eddd 0a01 	vldr	s1, [sp, #4]
+ 8001a82:	ed9d 0a00 	vldr	s0, [sp]
+ 8001a86:	f000 f8a1 	bl	8001bcc <__kernel_cosf>
+ 8001a8a:	e7eb      	b.n	8001a64 <cosf+0x28>
+ 8001a8c:	eddd 0a01 	vldr	s1, [sp, #4]
+ 8001a90:	ed9d 0a00 	vldr	s0, [sp]
+ 8001a94:	f000 f8f2 	bl	8001c7c <__kernel_sinf>
+ 8001a98:	eeb1 0a40 	vneg.f32	s0, s0
+ 8001a9c:	e7e2      	b.n	8001a64 <cosf+0x28>
+ 8001a9e:	eddd 0a01 	vldr	s1, [sp, #4]
+ 8001aa2:	ed9d 0a00 	vldr	s0, [sp]
+ 8001aa6:	f000 f891 	bl	8001bcc <__kernel_cosf>
+ 8001aaa:	e7f5      	b.n	8001a98 <cosf+0x5c>
+ 8001aac:	eddd 0a01 	vldr	s1, [sp, #4]
+ 8001ab0:	ed9d 0a00 	vldr	s0, [sp]
+ 8001ab4:	2001      	movs	r0, #1
+ 8001ab6:	f000 f8e1 	bl	8001c7c <__kernel_sinf>
+ 8001aba:	e7d3      	b.n	8001a64 <cosf+0x28>
+ 8001abc:	3f490fd8 	.word	0x3f490fd8
+ 8001ac0:	00000000 	.word	0x00000000
+
+08001ac4 <sinf>:
+ 8001ac4:	ee10 3a10 	vmov	r3, s0
+ 8001ac8:	b507      	push	{r0, r1, r2, lr}
+ 8001aca:	4a1f      	ldr	r2, [pc, #124]	@ (8001b48 <sinf+0x84>)
+ 8001acc:	f023 4300 	bic.w	r3, r3, #2147483648	@ 0x80000000
+ 8001ad0:	4293      	cmp	r3, r2
+ 8001ad2:	d807      	bhi.n	8001ae4 <sinf+0x20>
+ 8001ad4:	eddf 0a1d 	vldr	s1, [pc, #116]	@ 8001b4c <sinf+0x88>
+ 8001ad8:	2000      	movs	r0, #0
+ 8001ada:	b003      	add	sp, #12
+ 8001adc:	f85d eb04 	ldr.w	lr, [sp], #4
+ 8001ae0:	f000 b8cc 	b.w	8001c7c <__kernel_sinf>
+ 8001ae4:	f1b3 4fff 	cmp.w	r3, #2139095040	@ 0x7f800000
+ 8001ae8:	d304      	bcc.n	8001af4 <sinf+0x30>
+ 8001aea:	ee30 0a40 	vsub.f32	s0, s0, s0
+ 8001aee:	b003      	add	sp, #12
+ 8001af0:	f85d fb04 	ldr.w	pc, [sp], #4
+ 8001af4:	4668      	mov	r0, sp
+ 8001af6:	f000 f909 	bl	8001d0c <__ieee754_rem_pio2f>
+ 8001afa:	f000 0003 	and.w	r0, r0, #3
+ 8001afe:	2801      	cmp	r0, #1
+ 8001b00:	d00a      	beq.n	8001b18 <sinf+0x54>
+ 8001b02:	2802      	cmp	r0, #2
+ 8001b04:	d00f      	beq.n	8001b26 <sinf+0x62>
+ 8001b06:	b9c0      	cbnz	r0, 8001b3a <sinf+0x76>
+ 8001b08:	eddd 0a01 	vldr	s1, [sp, #4]
+ 8001b0c:	ed9d 0a00 	vldr	s0, [sp]
+ 8001b10:	2001      	movs	r0, #1
+ 8001b12:	f000 f8b3 	bl	8001c7c <__kernel_sinf>
+ 8001b16:	e7ea      	b.n	8001aee <sinf+0x2a>
+ 8001b18:	eddd 0a01 	vldr	s1, [sp, #4]
+ 8001b1c:	ed9d 0a00 	vldr	s0, [sp]
+ 8001b20:	f000 f854 	bl	8001bcc <__kernel_cosf>
+ 8001b24:	e7e3      	b.n	8001aee <sinf+0x2a>
+ 8001b26:	eddd 0a01 	vldr	s1, [sp, #4]
+ 8001b2a:	ed9d 0a00 	vldr	s0, [sp]
+ 8001b2e:	2001      	movs	r0, #1
+ 8001b30:	f000 f8a4 	bl	8001c7c <__kernel_sinf>
+ 8001b34:	eeb1 0a40 	vneg.f32	s0, s0
+ 8001b38:	e7d9      	b.n	8001aee <sinf+0x2a>
+ 8001b3a:	eddd 0a01 	vldr	s1, [sp, #4]
+ 8001b3e:	ed9d 0a00 	vldr	s0, [sp]
+ 8001b42:	f000 f843 	bl	8001bcc <__kernel_cosf>
+ 8001b46:	e7f5      	b.n	8001b34 <sinf+0x70>
+ 8001b48:	3f490fd8 	.word	0x3f490fd8
+ 8001b4c:	00000000 	.word	0x00000000
+
+08001b50 <fmaxf>:
+ 8001b50:	b508      	push	{r3, lr}
+ 8001b52:	ed2d 8b02 	vpush	{d8}
+ 8001b56:	eeb0 8a40 	vmov.f32	s16, s0
+ 8001b5a:	eef0 8a60 	vmov.f32	s17, s1
+ 8001b5e:	f000 f815 	bl	8001b8c <__fpclassifyf>
+ 8001b62:	b930      	cbnz	r0, 8001b72 <fmaxf+0x22>
+ 8001b64:	eeb0 8a68 	vmov.f32	s16, s17
+ 8001b68:	eeb0 0a48 	vmov.f32	s0, s16
+ 8001b6c:	ecbd 8b02 	vpop	{d8}
+ 8001b70:	bd08      	pop	{r3, pc}
+ 8001b72:	eeb0 0a68 	vmov.f32	s0, s17
+ 8001b76:	f000 f809 	bl	8001b8c <__fpclassifyf>
+ 8001b7a:	2800      	cmp	r0, #0
+ 8001b7c:	d0f4      	beq.n	8001b68 <fmaxf+0x18>
+ 8001b7e:	eeb4 8ae8 	vcmpe.f32	s16, s17
+ 8001b82:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8001b86:	dded      	ble.n	8001b64 <fmaxf+0x14>
+ 8001b88:	e7ee      	b.n	8001b68 <fmaxf+0x18>
+	...
+
+08001b8c <__fpclassifyf>:
+ 8001b8c:	ee10 3a10 	vmov	r3, s0
+ 8001b90:	f033 4000 	bics.w	r0, r3, #2147483648	@ 0x80000000
+ 8001b94:	d00d      	beq.n	8001bb2 <__fpclassifyf+0x26>
+ 8001b96:	f5a0 0300 	sub.w	r3, r0, #8388608	@ 0x800000
+ 8001b9a:	f1b3 4ffe 	cmp.w	r3, #2130706432	@ 0x7f000000
+ 8001b9e:	d30a      	bcc.n	8001bb6 <__fpclassifyf+0x2a>
+ 8001ba0:	4b07      	ldr	r3, [pc, #28]	@ (8001bc0 <__fpclassifyf+0x34>)
+ 8001ba2:	1e42      	subs	r2, r0, #1
+ 8001ba4:	429a      	cmp	r2, r3
+ 8001ba6:	d908      	bls.n	8001bba <__fpclassifyf+0x2e>
+ 8001ba8:	f1a0 43ff 	sub.w	r3, r0, #2139095040	@ 0x7f800000
+ 8001bac:	4258      	negs	r0, r3
+ 8001bae:	4158      	adcs	r0, r3
+ 8001bb0:	4770      	bx	lr
+ 8001bb2:	2002      	movs	r0, #2
+ 8001bb4:	4770      	bx	lr
+ 8001bb6:	2004      	movs	r0, #4
+ 8001bb8:	4770      	bx	lr
+ 8001bba:	2003      	movs	r0, #3
+ 8001bbc:	4770      	bx	lr
+ 8001bbe:	bf00      	nop
+ 8001bc0:	007ffffe 	.word	0x007ffffe
+
+08001bc4 <__ieee754_sqrtf>:
+ 8001bc4:	eeb1 0ac0 	vsqrt.f32	s0, s0
+ 8001bc8:	4770      	bx	lr
+	...
+
+08001bcc <__kernel_cosf>:
+ 8001bcc:	ee10 3a10 	vmov	r3, s0
+ 8001bd0:	f023 4300 	bic.w	r3, r3, #2147483648	@ 0x80000000
+ 8001bd4:	f1b3 5f48 	cmp.w	r3, #838860800	@ 0x32000000
+ 8001bd8:	eef0 6a40 	vmov.f32	s13, s0
+ 8001bdc:	eeb7 0a00 	vmov.f32	s0, #112	@ 0x3f800000  1.0
+ 8001be0:	d204      	bcs.n	8001bec <__kernel_cosf+0x20>
+ 8001be2:	eefd 7ae6 	vcvt.s32.f32	s15, s13
+ 8001be6:	ee17 2a90 	vmov	r2, s15
+ 8001bea:	b342      	cbz	r2, 8001c3e <__kernel_cosf+0x72>
+ 8001bec:	ee26 7aa6 	vmul.f32	s14, s13, s13
+ 8001bf0:	eddf 7a1a 	vldr	s15, [pc, #104]	@ 8001c5c <__kernel_cosf+0x90>
+ 8001bf4:	ed9f 6a1a 	vldr	s12, [pc, #104]	@ 8001c60 <__kernel_cosf+0x94>
+ 8001bf8:	4a1a      	ldr	r2, [pc, #104]	@ (8001c64 <__kernel_cosf+0x98>)
+ 8001bfa:	eea7 6a27 	vfma.f32	s12, s14, s15
+ 8001bfe:	4293      	cmp	r3, r2
+ 8001c00:	eddf 7a19 	vldr	s15, [pc, #100]	@ 8001c68 <__kernel_cosf+0x9c>
+ 8001c04:	eee6 7a07 	vfma.f32	s15, s12, s14
+ 8001c08:	ed9f 6a18 	vldr	s12, [pc, #96]	@ 8001c6c <__kernel_cosf+0xa0>
+ 8001c0c:	eea7 6a87 	vfma.f32	s12, s15, s14
+ 8001c10:	eddf 7a17 	vldr	s15, [pc, #92]	@ 8001c70 <__kernel_cosf+0xa4>
+ 8001c14:	eee6 7a07 	vfma.f32	s15, s12, s14
+ 8001c18:	ed9f 6a16 	vldr	s12, [pc, #88]	@ 8001c74 <__kernel_cosf+0xa8>
+ 8001c1c:	eea7 6a87 	vfma.f32	s12, s15, s14
+ 8001c20:	ee60 0ae6 	vnmul.f32	s1, s1, s13
+ 8001c24:	ee26 6a07 	vmul.f32	s12, s12, s14
+ 8001c28:	eef6 7a00 	vmov.f32	s15, #96	@ 0x3f000000  0.5
+ 8001c2c:	eee7 0a06 	vfma.f32	s1, s14, s12
+ 8001c30:	ee67 7a27 	vmul.f32	s15, s14, s15
+ 8001c34:	d804      	bhi.n	8001c40 <__kernel_cosf+0x74>
+ 8001c36:	ee77 7ae0 	vsub.f32	s15, s15, s1
+ 8001c3a:	ee30 0a67 	vsub.f32	s0, s0, s15
+ 8001c3e:	4770      	bx	lr
+ 8001c40:	4a0d      	ldr	r2, [pc, #52]	@ (8001c78 <__kernel_cosf+0xac>)
+ 8001c42:	4293      	cmp	r3, r2
+ 8001c44:	bf9a      	itte	ls
+ 8001c46:	f103 437f 	addls.w	r3, r3, #4278190080	@ 0xff000000
+ 8001c4a:	ee07 3a10 	vmovls	s14, r3
+ 8001c4e:	eeb5 7a02 	vmovhi.f32	s14, #82	@ 0x3e900000  0.2812500
+ 8001c52:	ee30 0a47 	vsub.f32	s0, s0, s14
+ 8001c56:	ee77 7ac7 	vsub.f32	s15, s15, s14
+ 8001c5a:	e7ec      	b.n	8001c36 <__kernel_cosf+0x6a>
+ 8001c5c:	ad47d74e 	.word	0xad47d74e
+ 8001c60:	310f74f6 	.word	0x310f74f6
+ 8001c64:	3e999999 	.word	0x3e999999
+ 8001c68:	b493f27c 	.word	0xb493f27c
+ 8001c6c:	37d00d01 	.word	0x37d00d01
+ 8001c70:	bab60b61 	.word	0xbab60b61
+ 8001c74:	3d2aaaab 	.word	0x3d2aaaab
+ 8001c78:	3f480000 	.word	0x3f480000
+
+08001c7c <__kernel_sinf>:
+ 8001c7c:	ee10 3a10 	vmov	r3, s0
+ 8001c80:	f023 4300 	bic.w	r3, r3, #2147483648	@ 0x80000000
+ 8001c84:	f1b3 5f48 	cmp.w	r3, #838860800	@ 0x32000000
+ 8001c88:	d204      	bcs.n	8001c94 <__kernel_sinf+0x18>
+ 8001c8a:	eefd 7ac0 	vcvt.s32.f32	s15, s0
+ 8001c8e:	ee17 3a90 	vmov	r3, s15
+ 8001c92:	b35b      	cbz	r3, 8001cec <__kernel_sinf+0x70>
+ 8001c94:	ee20 7a00 	vmul.f32	s14, s0, s0
+ 8001c98:	eddf 7a15 	vldr	s15, [pc, #84]	@ 8001cf0 <__kernel_sinf+0x74>
+ 8001c9c:	ed9f 6a15 	vldr	s12, [pc, #84]	@ 8001cf4 <__kernel_sinf+0x78>
+ 8001ca0:	eea7 6a27 	vfma.f32	s12, s14, s15
+ 8001ca4:	eddf 7a14 	vldr	s15, [pc, #80]	@ 8001cf8 <__kernel_sinf+0x7c>
+ 8001ca8:	eee6 7a07 	vfma.f32	s15, s12, s14
+ 8001cac:	ed9f 6a13 	vldr	s12, [pc, #76]	@ 8001cfc <__kernel_sinf+0x80>
+ 8001cb0:	eea7 6a87 	vfma.f32	s12, s15, s14
+ 8001cb4:	eddf 7a12 	vldr	s15, [pc, #72]	@ 8001d00 <__kernel_sinf+0x84>
+ 8001cb8:	ee60 6a07 	vmul.f32	s13, s0, s14
+ 8001cbc:	eee6 7a07 	vfma.f32	s15, s12, s14
+ 8001cc0:	b930      	cbnz	r0, 8001cd0 <__kernel_sinf+0x54>
+ 8001cc2:	ed9f 6a10 	vldr	s12, [pc, #64]	@ 8001d04 <__kernel_sinf+0x88>
+ 8001cc6:	eea7 6a27 	vfma.f32	s12, s14, s15
+ 8001cca:	eea6 0a26 	vfma.f32	s0, s12, s13
+ 8001cce:	4770      	bx	lr
+ 8001cd0:	ee67 7ae6 	vnmul.f32	s15, s15, s13
+ 8001cd4:	eeb6 6a00 	vmov.f32	s12, #96	@ 0x3f000000  0.5
+ 8001cd8:	eee0 7a86 	vfma.f32	s15, s1, s12
+ 8001cdc:	eed7 0a87 	vfnms.f32	s1, s15, s14
+ 8001ce0:	eddf 7a09 	vldr	s15, [pc, #36]	@ 8001d08 <__kernel_sinf+0x8c>
+ 8001ce4:	eee6 0aa7 	vfma.f32	s1, s13, s15
+ 8001ce8:	ee30 0a60 	vsub.f32	s0, s0, s1
+ 8001cec:	4770      	bx	lr
+ 8001cee:	bf00      	nop
+ 8001cf0:	2f2ec9d3 	.word	0x2f2ec9d3
+ 8001cf4:	b2d72f34 	.word	0xb2d72f34
+ 8001cf8:	3638ef1b 	.word	0x3638ef1b
+ 8001cfc:	b9500d01 	.word	0xb9500d01
+ 8001d00:	3c088889 	.word	0x3c088889
+ 8001d04:	be2aaaab 	.word	0xbe2aaaab
+ 8001d08:	3e2aaaab 	.word	0x3e2aaaab
+
+08001d0c <__ieee754_rem_pio2f>:
+ 8001d0c:	b5f0      	push	{r4, r5, r6, r7, lr}
+ 8001d0e:	ee10 6a10 	vmov	r6, s0
+ 8001d12:	4b88      	ldr	r3, [pc, #544]	@ (8001f34 <__ieee754_rem_pio2f+0x228>)
+ 8001d14:	f026 4500 	bic.w	r5, r6, #2147483648	@ 0x80000000
+ 8001d18:	429d      	cmp	r5, r3
+ 8001d1a:	b087      	sub	sp, #28
+ 8001d1c:	4604      	mov	r4, r0
+ 8001d1e:	d805      	bhi.n	8001d2c <__ieee754_rem_pio2f+0x20>
+ 8001d20:	2300      	movs	r3, #0
+ 8001d22:	ed80 0a00 	vstr	s0, [r0]
+ 8001d26:	6043      	str	r3, [r0, #4]
+ 8001d28:	2000      	movs	r0, #0
+ 8001d2a:	e022      	b.n	8001d72 <__ieee754_rem_pio2f+0x66>
+ 8001d2c:	4b82      	ldr	r3, [pc, #520]	@ (8001f38 <__ieee754_rem_pio2f+0x22c>)
+ 8001d2e:	429d      	cmp	r5, r3
+ 8001d30:	d83a      	bhi.n	8001da8 <__ieee754_rem_pio2f+0x9c>
+ 8001d32:	f026 4300 	bic.w	r3, r6, #2147483648	@ 0x80000000
+ 8001d36:	2e00      	cmp	r6, #0
+ 8001d38:	ed9f 7a80 	vldr	s14, [pc, #512]	@ 8001f3c <__ieee754_rem_pio2f+0x230>
+ 8001d3c:	4a80      	ldr	r2, [pc, #512]	@ (8001f40 <__ieee754_rem_pio2f+0x234>)
+ 8001d3e:	f023 030f 	bic.w	r3, r3, #15
+ 8001d42:	dd18      	ble.n	8001d76 <__ieee754_rem_pio2f+0x6a>
+ 8001d44:	4293      	cmp	r3, r2
+ 8001d46:	ee70 7a47 	vsub.f32	s15, s0, s14
+ 8001d4a:	bf09      	itett	eq
+ 8001d4c:	ed9f 7a7d 	vldreq	s14, [pc, #500]	@ 8001f44 <__ieee754_rem_pio2f+0x238>
+ 8001d50:	eddf 6a7d 	vldrne	s13, [pc, #500]	@ 8001f48 <__ieee754_rem_pio2f+0x23c>
+ 8001d54:	eddf 6a7d 	vldreq	s13, [pc, #500]	@ 8001f4c <__ieee754_rem_pio2f+0x240>
+ 8001d58:	ee77 7ac7 	vsubeq.f32	s15, s15, s14
+ 8001d5c:	ee37 7ae6 	vsub.f32	s14, s15, s13
+ 8001d60:	ee77 7ac7 	vsub.f32	s15, s15, s14
+ 8001d64:	ed80 7a00 	vstr	s14, [r0]
+ 8001d68:	ee77 7ae6 	vsub.f32	s15, s15, s13
+ 8001d6c:	edc0 7a01 	vstr	s15, [r0, #4]
+ 8001d70:	2001      	movs	r0, #1
+ 8001d72:	b007      	add	sp, #28
+ 8001d74:	bdf0      	pop	{r4, r5, r6, r7, pc}
+ 8001d76:	4293      	cmp	r3, r2
+ 8001d78:	ee70 7a07 	vadd.f32	s15, s0, s14
+ 8001d7c:	bf09      	itett	eq
+ 8001d7e:	ed9f 7a71 	vldreq	s14, [pc, #452]	@ 8001f44 <__ieee754_rem_pio2f+0x238>
+ 8001d82:	eddf 6a71 	vldrne	s13, [pc, #452]	@ 8001f48 <__ieee754_rem_pio2f+0x23c>
+ 8001d86:	eddf 6a71 	vldreq	s13, [pc, #452]	@ 8001f4c <__ieee754_rem_pio2f+0x240>
+ 8001d8a:	ee77 7a87 	vaddeq.f32	s15, s15, s14
+ 8001d8e:	ee37 7aa6 	vadd.f32	s14, s15, s13
+ 8001d92:	ee77 7ac7 	vsub.f32	s15, s15, s14
+ 8001d96:	ed80 7a00 	vstr	s14, [r0]
+ 8001d9a:	ee77 7aa6 	vadd.f32	s15, s15, s13
+ 8001d9e:	edc0 7a01 	vstr	s15, [r0, #4]
+ 8001da2:	f04f 30ff 	mov.w	r0, #4294967295
+ 8001da6:	e7e4      	b.n	8001d72 <__ieee754_rem_pio2f+0x66>
+ 8001da8:	4b69      	ldr	r3, [pc, #420]	@ (8001f50 <__ieee754_rem_pio2f+0x244>)
+ 8001daa:	429d      	cmp	r5, r3
+ 8001dac:	d873      	bhi.n	8001e96 <__ieee754_rem_pio2f+0x18a>
+ 8001dae:	f000 f8dd 	bl	8001f6c <fabsf>
+ 8001db2:	ed9f 7a68 	vldr	s14, [pc, #416]	@ 8001f54 <__ieee754_rem_pio2f+0x248>
+ 8001db6:	eef6 7a00 	vmov.f32	s15, #96	@ 0x3f000000  0.5
+ 8001dba:	eee0 7a07 	vfma.f32	s15, s0, s14
+ 8001dbe:	eefd 7ae7 	vcvt.s32.f32	s15, s15
+ 8001dc2:	eeb8 7ae7 	vcvt.f32.s32	s14, s15
+ 8001dc6:	ee17 0a90 	vmov	r0, s15
+ 8001dca:	eddf 7a5c 	vldr	s15, [pc, #368]	@ 8001f3c <__ieee754_rem_pio2f+0x230>
+ 8001dce:	eea7 0a67 	vfms.f32	s0, s14, s15
+ 8001dd2:	281f      	cmp	r0, #31
+ 8001dd4:	eddf 7a5c 	vldr	s15, [pc, #368]	@ 8001f48 <__ieee754_rem_pio2f+0x23c>
+ 8001dd8:	ee67 7a27 	vmul.f32	s15, s14, s15
+ 8001ddc:	eeb1 6a47 	vneg.f32	s12, s14
+ 8001de0:	ee70 6a67 	vsub.f32	s13, s0, s15
+ 8001de4:	ee16 1a90 	vmov	r1, s13
+ 8001de8:	dc09      	bgt.n	8001dfe <__ieee754_rem_pio2f+0xf2>
+ 8001dea:	4a5b      	ldr	r2, [pc, #364]	@ (8001f58 <__ieee754_rem_pio2f+0x24c>)
+ 8001dec:	1e47      	subs	r7, r0, #1
+ 8001dee:	f026 4300 	bic.w	r3, r6, #2147483648	@ 0x80000000
+ 8001df2:	f852 2027 	ldr.w	r2, [r2, r7, lsl #2]
+ 8001df6:	f023 03ff 	bic.w	r3, r3, #255	@ 0xff
+ 8001dfa:	4293      	cmp	r3, r2
+ 8001dfc:	d107      	bne.n	8001e0e <__ieee754_rem_pio2f+0x102>
+ 8001dfe:	f3c1 52c7 	ubfx	r2, r1, #23, #8
+ 8001e02:	ebc2 52d5 	rsb	r2, r2, r5, lsr #23
+ 8001e06:	2a08      	cmp	r2, #8
+ 8001e08:	ea4f 53e5 	mov.w	r3, r5, asr #23
+ 8001e0c:	dc14      	bgt.n	8001e38 <__ieee754_rem_pio2f+0x12c>
+ 8001e0e:	6021      	str	r1, [r4, #0]
+ 8001e10:	ed94 7a00 	vldr	s14, [r4]
+ 8001e14:	ee30 0a47 	vsub.f32	s0, s0, s14
+ 8001e18:	2e00      	cmp	r6, #0
+ 8001e1a:	ee30 0a67 	vsub.f32	s0, s0, s15
+ 8001e1e:	ed84 0a01 	vstr	s0, [r4, #4]
+ 8001e22:	daa6      	bge.n	8001d72 <__ieee754_rem_pio2f+0x66>
+ 8001e24:	eeb1 7a47 	vneg.f32	s14, s14
+ 8001e28:	eeb1 0a40 	vneg.f32	s0, s0
+ 8001e2c:	ed84 7a00 	vstr	s14, [r4]
+ 8001e30:	ed84 0a01 	vstr	s0, [r4, #4]
+ 8001e34:	4240      	negs	r0, r0
+ 8001e36:	e79c      	b.n	8001d72 <__ieee754_rem_pio2f+0x66>
+ 8001e38:	eddf 5a42 	vldr	s11, [pc, #264]	@ 8001f44 <__ieee754_rem_pio2f+0x238>
+ 8001e3c:	eef0 6a40 	vmov.f32	s13, s0
+ 8001e40:	eee6 6a25 	vfma.f32	s13, s12, s11
+ 8001e44:	ee70 7a66 	vsub.f32	s15, s0, s13
+ 8001e48:	eee6 7a25 	vfma.f32	s15, s12, s11
+ 8001e4c:	eddf 5a3f 	vldr	s11, [pc, #252]	@ 8001f4c <__ieee754_rem_pio2f+0x240>
+ 8001e50:	eed7 7a25 	vfnms.f32	s15, s14, s11
+ 8001e54:	ee76 5ae7 	vsub.f32	s11, s13, s15
+ 8001e58:	ee15 2a90 	vmov	r2, s11
+ 8001e5c:	f3c2 51c7 	ubfx	r1, r2, #23, #8
+ 8001e60:	1a5b      	subs	r3, r3, r1
+ 8001e62:	2b19      	cmp	r3, #25
+ 8001e64:	dc04      	bgt.n	8001e70 <__ieee754_rem_pio2f+0x164>
+ 8001e66:	edc4 5a00 	vstr	s11, [r4]
+ 8001e6a:	eeb0 0a66 	vmov.f32	s0, s13
+ 8001e6e:	e7cf      	b.n	8001e10 <__ieee754_rem_pio2f+0x104>
+ 8001e70:	eddf 5a3a 	vldr	s11, [pc, #232]	@ 8001f5c <__ieee754_rem_pio2f+0x250>
+ 8001e74:	eeb0 0a66 	vmov.f32	s0, s13
+ 8001e78:	eea6 0a25 	vfma.f32	s0, s12, s11
+ 8001e7c:	ee76 7ac0 	vsub.f32	s15, s13, s0
+ 8001e80:	eddf 6a37 	vldr	s13, [pc, #220]	@ 8001f60 <__ieee754_rem_pio2f+0x254>
+ 8001e84:	eee6 7a25 	vfma.f32	s15, s12, s11
+ 8001e88:	eed7 7a26 	vfnms.f32	s15, s14, s13
+ 8001e8c:	ee30 7a67 	vsub.f32	s14, s0, s15
+ 8001e90:	ed84 7a00 	vstr	s14, [r4]
+ 8001e94:	e7bc      	b.n	8001e10 <__ieee754_rem_pio2f+0x104>
+ 8001e96:	f1b5 4fff 	cmp.w	r5, #2139095040	@ 0x7f800000
+ 8001e9a:	d306      	bcc.n	8001eaa <__ieee754_rem_pio2f+0x19e>
+ 8001e9c:	ee70 7a40 	vsub.f32	s15, s0, s0
+ 8001ea0:	edc0 7a01 	vstr	s15, [r0, #4]
+ 8001ea4:	edc0 7a00 	vstr	s15, [r0]
+ 8001ea8:	e73e      	b.n	8001d28 <__ieee754_rem_pio2f+0x1c>
+ 8001eaa:	15ea      	asrs	r2, r5, #23
+ 8001eac:	3a86      	subs	r2, #134	@ 0x86
+ 8001eae:	eba5 53c2 	sub.w	r3, r5, r2, lsl #23
+ 8001eb2:	ee07 3a90 	vmov	s15, r3
+ 8001eb6:	eebd 7ae7 	vcvt.s32.f32	s14, s15
+ 8001eba:	eddf 6a2a 	vldr	s13, [pc, #168]	@ 8001f64 <__ieee754_rem_pio2f+0x258>
+ 8001ebe:	eeb8 7ac7 	vcvt.f32.s32	s14, s14
+ 8001ec2:	ee77 7ac7 	vsub.f32	s15, s15, s14
+ 8001ec6:	ed8d 7a03 	vstr	s14, [sp, #12]
+ 8001eca:	ee67 7aa6 	vmul.f32	s15, s15, s13
+ 8001ece:	eebd 7ae7 	vcvt.s32.f32	s14, s15
+ 8001ed2:	eeb8 7ac7 	vcvt.f32.s32	s14, s14
+ 8001ed6:	ee77 7ac7 	vsub.f32	s15, s15, s14
+ 8001eda:	ed8d 7a04 	vstr	s14, [sp, #16]
+ 8001ede:	ee67 7aa6 	vmul.f32	s15, s15, s13
+ 8001ee2:	eef5 7a40 	vcmp.f32	s15, #0.0
+ 8001ee6:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8001eea:	edcd 7a05 	vstr	s15, [sp, #20]
+ 8001eee:	d11e      	bne.n	8001f2e <__ieee754_rem_pio2f+0x222>
+ 8001ef0:	eeb5 7a40 	vcmp.f32	s14, #0.0
+ 8001ef4:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8001ef8:	bf0c      	ite	eq
+ 8001efa:	2301      	moveq	r3, #1
+ 8001efc:	2302      	movne	r3, #2
+ 8001efe:	491a      	ldr	r1, [pc, #104]	@ (8001f68 <__ieee754_rem_pio2f+0x25c>)
+ 8001f00:	9101      	str	r1, [sp, #4]
+ 8001f02:	2102      	movs	r1, #2
+ 8001f04:	9100      	str	r1, [sp, #0]
+ 8001f06:	a803      	add	r0, sp, #12
+ 8001f08:	4621      	mov	r1, r4
+ 8001f0a:	f000 f837 	bl	8001f7c <__kernel_rem_pio2f>
+ 8001f0e:	2e00      	cmp	r6, #0
+ 8001f10:	f6bf af2f 	bge.w	8001d72 <__ieee754_rem_pio2f+0x66>
+ 8001f14:	edd4 7a00 	vldr	s15, [r4]
+ 8001f18:	eef1 7a67 	vneg.f32	s15, s15
+ 8001f1c:	edc4 7a00 	vstr	s15, [r4]
+ 8001f20:	edd4 7a01 	vldr	s15, [r4, #4]
+ 8001f24:	eef1 7a67 	vneg.f32	s15, s15
+ 8001f28:	edc4 7a01 	vstr	s15, [r4, #4]
+ 8001f2c:	e782      	b.n	8001e34 <__ieee754_rem_pio2f+0x128>
+ 8001f2e:	2303      	movs	r3, #3
+ 8001f30:	e7e5      	b.n	8001efe <__ieee754_rem_pio2f+0x1f2>
+ 8001f32:	bf00      	nop
+ 8001f34:	3f490fd8 	.word	0x3f490fd8
+ 8001f38:	4016cbe3 	.word	0x4016cbe3
+ 8001f3c:	3fc90f80 	.word	0x3fc90f80
+ 8001f40:	3fc90fd0 	.word	0x3fc90fd0
+ 8001f44:	37354400 	.word	0x37354400
+ 8001f48:	37354443 	.word	0x37354443
+ 8001f4c:	2e85a308 	.word	0x2e85a308
+ 8001f50:	43490f80 	.word	0x43490f80
+ 8001f54:	3f22f984 	.word	0x3f22f984
+ 8001f58:	080025b8 	.word	0x080025b8
+ 8001f5c:	2e85a300 	.word	0x2e85a300
+ 8001f60:	248d3132 	.word	0x248d3132
+ 8001f64:	43800000 	.word	0x43800000
+ 8001f68:	08002638 	.word	0x08002638
+
+08001f6c <fabsf>:
+ 8001f6c:	ee10 3a10 	vmov	r3, s0
+ 8001f70:	f023 4300 	bic.w	r3, r3, #2147483648	@ 0x80000000
+ 8001f74:	ee00 3a10 	vmov	s0, r3
+ 8001f78:	4770      	bx	lr
+	...
+
+08001f7c <__kernel_rem_pio2f>:
+ 8001f7c:	e92d 4ff0 	stmdb	sp!, {r4, r5, r6, r7, r8, r9, sl, fp, lr}
+ 8001f80:	ed2d 8b04 	vpush	{d8-d9}
+ 8001f84:	b0d9      	sub	sp, #356	@ 0x164
+ 8001f86:	4690      	mov	r8, r2
+ 8001f88:	9001      	str	r0, [sp, #4]
+ 8001f8a:	4ab6      	ldr	r2, [pc, #728]	@ (8002264 <__kernel_rem_pio2f+0x2e8>)
+ 8001f8c:	9866      	ldr	r0, [sp, #408]	@ 0x198
+ 8001f8e:	f118 0f04 	cmn.w	r8, #4
+ 8001f92:	f852 a020 	ldr.w	sl, [r2, r0, lsl #2]
+ 8001f96:	460f      	mov	r7, r1
+ 8001f98:	f103 3bff 	add.w	fp, r3, #4294967295
+ 8001f9c:	db26      	blt.n	8001fec <__kernel_rem_pio2f+0x70>
+ 8001f9e:	f1b8 0203 	subs.w	r2, r8, #3
+ 8001fa2:	bf48      	it	mi
+ 8001fa4:	f108 0204 	addmi.w	r2, r8, #4
+ 8001fa8:	10d2      	asrs	r2, r2, #3
+ 8001faa:	1c55      	adds	r5, r2, #1
+ 8001fac:	9967      	ldr	r1, [sp, #412]	@ 0x19c
+ 8001fae:	ed9f 7ab1 	vldr	s14, [pc, #708]	@ 8002274 <__kernel_rem_pio2f+0x2f8>
+ 8001fb2:	00e8      	lsls	r0, r5, #3
+ 8001fb4:	eba2 060b 	sub.w	r6, r2, fp
+ 8001fb8:	9002      	str	r0, [sp, #8]
+ 8001fba:	eba8 05c5 	sub.w	r5, r8, r5, lsl #3
+ 8001fbe:	eb0a 0c0b 	add.w	ip, sl, fp
+ 8001fc2:	ac1c      	add	r4, sp, #112	@ 0x70
+ 8001fc4:	eb01 0e86 	add.w	lr, r1, r6, lsl #2
+ 8001fc8:	2000      	movs	r0, #0
+ 8001fca:	4560      	cmp	r0, ip
+ 8001fcc:	dd10      	ble.n	8001ff0 <__kernel_rem_pio2f+0x74>
+ 8001fce:	a91c      	add	r1, sp, #112	@ 0x70
+ 8001fd0:	eb01 0083 	add.w	r0, r1, r3, lsl #2
+ 8001fd4:	f50d 7988 	add.w	r9, sp, #272	@ 0x110
+ 8001fd8:	2600      	movs	r6, #0
+ 8001fda:	4556      	cmp	r6, sl
+ 8001fdc:	dc24      	bgt.n	8002028 <__kernel_rem_pio2f+0xac>
+ 8001fde:	f8dd e004 	ldr.w	lr, [sp, #4]
+ 8001fe2:	eddf 7aa4 	vldr	s15, [pc, #656]	@ 8002274 <__kernel_rem_pio2f+0x2f8>
+ 8001fe6:	4684      	mov	ip, r0
+ 8001fe8:	2400      	movs	r4, #0
+ 8001fea:	e016      	b.n	800201a <__kernel_rem_pio2f+0x9e>
+ 8001fec:	2200      	movs	r2, #0
+ 8001fee:	e7dc      	b.n	8001faa <__kernel_rem_pio2f+0x2e>
+ 8001ff0:	42c6      	cmn	r6, r0
+ 8001ff2:	bf5d      	ittte	pl
+ 8001ff4:	f85e 1020 	ldrpl.w	r1, [lr, r0, lsl #2]
+ 8001ff8:	ee07 1a90 	vmovpl	s15, r1
+ 8001ffc:	eef8 7ae7 	vcvtpl.f32.s32	s15, s15
+ 8002000:	eef0 7a47 	vmovmi.f32	s15, s14
+ 8002004:	ece4 7a01 	vstmia	r4!, {s15}
+ 8002008:	3001      	adds	r0, #1
+ 800200a:	e7de      	b.n	8001fca <__kernel_rem_pio2f+0x4e>
+ 800200c:	ecfe 6a01 	vldmia	lr!, {s13}
+ 8002010:	ed3c 7a01 	vldmdb	ip!, {s14}
+ 8002014:	eee6 7a87 	vfma.f32	s15, s13, s14
+ 8002018:	3401      	adds	r4, #1
+ 800201a:	455c      	cmp	r4, fp
+ 800201c:	ddf6      	ble.n	800200c <__kernel_rem_pio2f+0x90>
+ 800201e:	ece9 7a01 	vstmia	r9!, {s15}
+ 8002022:	3601      	adds	r6, #1
+ 8002024:	3004      	adds	r0, #4
+ 8002026:	e7d8      	b.n	8001fda <__kernel_rem_pio2f+0x5e>
+ 8002028:	a908      	add	r1, sp, #32
+ 800202a:	eb01 018a 	add.w	r1, r1, sl, lsl #2
+ 800202e:	9104      	str	r1, [sp, #16]
+ 8002030:	9967      	ldr	r1, [sp, #412]	@ 0x19c
+ 8002032:	eddf 8a8f 	vldr	s17, [pc, #572]	@ 8002270 <__kernel_rem_pio2f+0x2f4>
+ 8002036:	ed9f 9a8d 	vldr	s18, [pc, #564]	@ 800226c <__kernel_rem_pio2f+0x2f0>
+ 800203a:	eb01 0282 	add.w	r2, r1, r2, lsl #2
+ 800203e:	9203      	str	r2, [sp, #12]
+ 8002040:	4654      	mov	r4, sl
+ 8002042:	00a2      	lsls	r2, r4, #2
+ 8002044:	9205      	str	r2, [sp, #20]
+ 8002046:	aa58      	add	r2, sp, #352	@ 0x160
+ 8002048:	eb02 0284 	add.w	r2, r2, r4, lsl #2
+ 800204c:	ed12 0a14 	vldr	s0, [r2, #-80]	@ 0xffffffb0
+ 8002050:	a944      	add	r1, sp, #272	@ 0x110
+ 8002052:	aa08      	add	r2, sp, #32
+ 8002054:	eb01 0084 	add.w	r0, r1, r4, lsl #2
+ 8002058:	4694      	mov	ip, r2
+ 800205a:	4626      	mov	r6, r4
+ 800205c:	2e00      	cmp	r6, #0
+ 800205e:	dc4c      	bgt.n	80020fa <__kernel_rem_pio2f+0x17e>
+ 8002060:	4628      	mov	r0, r5
+ 8002062:	e9cd 2306 	strd	r2, r3, [sp, #24]
+ 8002066:	f000 f9f1 	bl	800244c <scalbnf>
+ 800206a:	eeb0 8a40 	vmov.f32	s16, s0
+ 800206e:	eeb4 0a00 	vmov.f32	s0, #64	@ 0x3e000000  0.125
+ 8002072:	ee28 0a00 	vmul.f32	s0, s16, s0
+ 8002076:	f000 fa4f 	bl	8002518 <floorf>
+ 800207a:	eef2 7a00 	vmov.f32	s15, #32	@ 0x41000000  8.0
+ 800207e:	eea0 8a67 	vfms.f32	s16, s0, s15
+ 8002082:	2d00      	cmp	r5, #0
+ 8002084:	e9dd 2306 	ldrd	r2, r3, [sp, #24]
+ 8002088:	eefd 7ac8 	vcvt.s32.f32	s15, s16
+ 800208c:	ee17 9a90 	vmov	r9, s15
+ 8002090:	eef8 7ae7 	vcvt.f32.s32	s15, s15
+ 8002094:	ee38 8a67 	vsub.f32	s16, s16, s15
+ 8002098:	dd41      	ble.n	800211e <__kernel_rem_pio2f+0x1a2>
+ 800209a:	f104 3cff 	add.w	ip, r4, #4294967295
+ 800209e:	a908      	add	r1, sp, #32
+ 80020a0:	f1c5 0e08 	rsb	lr, r5, #8
+ 80020a4:	f851 602c 	ldr.w	r6, [r1, ip, lsl #2]
+ 80020a8:	fa46 f00e 	asr.w	r0, r6, lr
+ 80020ac:	4481      	add	r9, r0
+ 80020ae:	fa00 f00e 	lsl.w	r0, r0, lr
+ 80020b2:	1a36      	subs	r6, r6, r0
+ 80020b4:	f1c5 0007 	rsb	r0, r5, #7
+ 80020b8:	f841 602c 	str.w	r6, [r1, ip, lsl #2]
+ 80020bc:	4106      	asrs	r6, r0
+ 80020be:	2e00      	cmp	r6, #0
+ 80020c0:	dd3c      	ble.n	800213c <__kernel_rem_pio2f+0x1c0>
+ 80020c2:	f04f 0e00 	mov.w	lr, #0
+ 80020c6:	f109 0901 	add.w	r9, r9, #1
+ 80020ca:	4670      	mov	r0, lr
+ 80020cc:	4574      	cmp	r4, lr
+ 80020ce:	dc68      	bgt.n	80021a2 <__kernel_rem_pio2f+0x226>
+ 80020d0:	2d00      	cmp	r5, #0
+ 80020d2:	dd03      	ble.n	80020dc <__kernel_rem_pio2f+0x160>
+ 80020d4:	2d01      	cmp	r5, #1
+ 80020d6:	d074      	beq.n	80021c2 <__kernel_rem_pio2f+0x246>
+ 80020d8:	2d02      	cmp	r5, #2
+ 80020da:	d07d      	beq.n	80021d8 <__kernel_rem_pio2f+0x25c>
+ 80020dc:	2e02      	cmp	r6, #2
+ 80020de:	d12d      	bne.n	800213c <__kernel_rem_pio2f+0x1c0>
+ 80020e0:	eeb7 0a00 	vmov.f32	s0, #112	@ 0x3f800000  1.0
+ 80020e4:	ee30 8a48 	vsub.f32	s16, s0, s16
+ 80020e8:	b340      	cbz	r0, 800213c <__kernel_rem_pio2f+0x1c0>
+ 80020ea:	4628      	mov	r0, r5
+ 80020ec:	9306      	str	r3, [sp, #24]
+ 80020ee:	f000 f9ad 	bl	800244c <scalbnf>
+ 80020f2:	9b06      	ldr	r3, [sp, #24]
+ 80020f4:	ee38 8a40 	vsub.f32	s16, s16, s0
+ 80020f8:	e020      	b.n	800213c <__kernel_rem_pio2f+0x1c0>
+ 80020fa:	ee60 7a28 	vmul.f32	s15, s0, s17
+ 80020fe:	3e01      	subs	r6, #1
+ 8002100:	eefd 7ae7 	vcvt.s32.f32	s15, s15
+ 8002104:	eef8 7ae7 	vcvt.f32.s32	s15, s15
+ 8002108:	eea7 0ac9 	vfms.f32	s0, s15, s18
+ 800210c:	eebd 0ac0 	vcvt.s32.f32	s0, s0
+ 8002110:	ecac 0a01 	vstmia	ip!, {s0}
+ 8002114:	ed30 0a01 	vldmdb	r0!, {s0}
+ 8002118:	ee37 0a80 	vadd.f32	s0, s15, s0
+ 800211c:	e79e      	b.n	800205c <__kernel_rem_pio2f+0xe0>
+ 800211e:	d105      	bne.n	800212c <__kernel_rem_pio2f+0x1b0>
+ 8002120:	1e60      	subs	r0, r4, #1
+ 8002122:	a908      	add	r1, sp, #32
+ 8002124:	f851 6020 	ldr.w	r6, [r1, r0, lsl #2]
+ 8002128:	11f6      	asrs	r6, r6, #7
+ 800212a:	e7c8      	b.n	80020be <__kernel_rem_pio2f+0x142>
+ 800212c:	eef6 7a00 	vmov.f32	s15, #96	@ 0x3f000000  0.5
+ 8002130:	eeb4 8ae7 	vcmpe.f32	s16, s15
+ 8002134:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8002138:	da31      	bge.n	800219e <__kernel_rem_pio2f+0x222>
+ 800213a:	2600      	movs	r6, #0
+ 800213c:	eeb5 8a40 	vcmp.f32	s16, #0.0
+ 8002140:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8002144:	f040 8098 	bne.w	8002278 <__kernel_rem_pio2f+0x2fc>
+ 8002148:	1e60      	subs	r0, r4, #1
+ 800214a:	2200      	movs	r2, #0
+ 800214c:	4550      	cmp	r0, sl
+ 800214e:	da4b      	bge.n	80021e8 <__kernel_rem_pio2f+0x26c>
+ 8002150:	2a00      	cmp	r2, #0
+ 8002152:	d065      	beq.n	8002220 <__kernel_rem_pio2f+0x2a4>
+ 8002154:	3c01      	subs	r4, #1
+ 8002156:	ab08      	add	r3, sp, #32
+ 8002158:	3d08      	subs	r5, #8
+ 800215a:	f853 3024 	ldr.w	r3, [r3, r4, lsl #2]
+ 800215e:	2b00      	cmp	r3, #0
+ 8002160:	d0f8      	beq.n	8002154 <__kernel_rem_pio2f+0x1d8>
+ 8002162:	4628      	mov	r0, r5
+ 8002164:	eeb7 0a00 	vmov.f32	s0, #112	@ 0x3f800000  1.0
+ 8002168:	f000 f970 	bl	800244c <scalbnf>
+ 800216c:	1c63      	adds	r3, r4, #1
+ 800216e:	aa44      	add	r2, sp, #272	@ 0x110
+ 8002170:	ed9f 7a3f 	vldr	s14, [pc, #252]	@ 8002270 <__kernel_rem_pio2f+0x2f4>
+ 8002174:	0099      	lsls	r1, r3, #2
+ 8002176:	eb02 0283 	add.w	r2, r2, r3, lsl #2
+ 800217a:	4623      	mov	r3, r4
+ 800217c:	2b00      	cmp	r3, #0
+ 800217e:	f280 80a9 	bge.w	80022d4 <__kernel_rem_pio2f+0x358>
+ 8002182:	4623      	mov	r3, r4
+ 8002184:	2b00      	cmp	r3, #0
+ 8002186:	f2c0 80c7 	blt.w	8002318 <__kernel_rem_pio2f+0x39c>
+ 800218a:	aa44      	add	r2, sp, #272	@ 0x110
+ 800218c:	eb02 0583 	add.w	r5, r2, r3, lsl #2
+ 8002190:	f8df c0d4 	ldr.w	ip, [pc, #212]	@ 8002268 <__kernel_rem_pio2f+0x2ec>
+ 8002194:	eddf 7a37 	vldr	s15, [pc, #220]	@ 8002274 <__kernel_rem_pio2f+0x2f8>
+ 8002198:	2000      	movs	r0, #0
+ 800219a:	1ae2      	subs	r2, r4, r3
+ 800219c:	e0b1      	b.n	8002302 <__kernel_rem_pio2f+0x386>
+ 800219e:	2602      	movs	r6, #2
+ 80021a0:	e78f      	b.n	80020c2 <__kernel_rem_pio2f+0x146>
+ 80021a2:	f852 1b04 	ldr.w	r1, [r2], #4
+ 80021a6:	b948      	cbnz	r0, 80021bc <__kernel_rem_pio2f+0x240>
+ 80021a8:	b121      	cbz	r1, 80021b4 <__kernel_rem_pio2f+0x238>
+ 80021aa:	f5c1 7180 	rsb	r1, r1, #256	@ 0x100
+ 80021ae:	f842 1c04 	str.w	r1, [r2, #-4]
+ 80021b2:	2101      	movs	r1, #1
+ 80021b4:	f10e 0e01 	add.w	lr, lr, #1
+ 80021b8:	4608      	mov	r0, r1
+ 80021ba:	e787      	b.n	80020cc <__kernel_rem_pio2f+0x150>
+ 80021bc:	f1c1 01ff 	rsb	r1, r1, #255	@ 0xff
+ 80021c0:	e7f5      	b.n	80021ae <__kernel_rem_pio2f+0x232>
+ 80021c2:	f104 3cff 	add.w	ip, r4, #4294967295
+ 80021c6:	aa08      	add	r2, sp, #32
+ 80021c8:	f852 202c 	ldr.w	r2, [r2, ip, lsl #2]
+ 80021cc:	f002 027f 	and.w	r2, r2, #127	@ 0x7f
+ 80021d0:	a908      	add	r1, sp, #32
+ 80021d2:	f841 202c 	str.w	r2, [r1, ip, lsl #2]
+ 80021d6:	e781      	b.n	80020dc <__kernel_rem_pio2f+0x160>
+ 80021d8:	f104 3cff 	add.w	ip, r4, #4294967295
+ 80021dc:	aa08      	add	r2, sp, #32
+ 80021de:	f852 202c 	ldr.w	r2, [r2, ip, lsl #2]
+ 80021e2:	f002 023f 	and.w	r2, r2, #63	@ 0x3f
+ 80021e6:	e7f3      	b.n	80021d0 <__kernel_rem_pio2f+0x254>
+ 80021e8:	a908      	add	r1, sp, #32
+ 80021ea:	f851 1020 	ldr.w	r1, [r1, r0, lsl #2]
+ 80021ee:	3801      	subs	r0, #1
+ 80021f0:	430a      	orrs	r2, r1
+ 80021f2:	e7ab      	b.n	800214c <__kernel_rem_pio2f+0x1d0>
+ 80021f4:	3201      	adds	r2, #1
+ 80021f6:	f850 6d04 	ldr.w	r6, [r0, #-4]!
+ 80021fa:	2e00      	cmp	r6, #0
+ 80021fc:	d0fa      	beq.n	80021f4 <__kernel_rem_pio2f+0x278>
+ 80021fe:	9905      	ldr	r1, [sp, #20]
+ 8002200:	f501 71b0 	add.w	r1, r1, #352	@ 0x160
+ 8002204:	eb0d 0001 	add.w	r0, sp, r1
+ 8002208:	18e6      	adds	r6, r4, r3
+ 800220a:	a91c      	add	r1, sp, #112	@ 0x70
+ 800220c:	f104 0c01 	add.w	ip, r4, #1
+ 8002210:	384c      	subs	r0, #76	@ 0x4c
+ 8002212:	eb01 0686 	add.w	r6, r1, r6, lsl #2
+ 8002216:	4422      	add	r2, r4
+ 8002218:	4562      	cmp	r2, ip
+ 800221a:	da04      	bge.n	8002226 <__kernel_rem_pio2f+0x2aa>
+ 800221c:	4614      	mov	r4, r2
+ 800221e:	e710      	b.n	8002042 <__kernel_rem_pio2f+0xc6>
+ 8002220:	9804      	ldr	r0, [sp, #16]
+ 8002222:	2201      	movs	r2, #1
+ 8002224:	e7e7      	b.n	80021f6 <__kernel_rem_pio2f+0x27a>
+ 8002226:	9903      	ldr	r1, [sp, #12]
+ 8002228:	f8dd e004 	ldr.w	lr, [sp, #4]
+ 800222c:	f851 102c 	ldr.w	r1, [r1, ip, lsl #2]
+ 8002230:	9105      	str	r1, [sp, #20]
+ 8002232:	ee07 1a90 	vmov	s15, r1
+ 8002236:	eef8 7ae7 	vcvt.f32.s32	s15, s15
+ 800223a:	2400      	movs	r4, #0
+ 800223c:	ece6 7a01 	vstmia	r6!, {s15}
+ 8002240:	eddf 7a0c 	vldr	s15, [pc, #48]	@ 8002274 <__kernel_rem_pio2f+0x2f8>
+ 8002244:	46b1      	mov	r9, r6
+ 8002246:	455c      	cmp	r4, fp
+ 8002248:	dd04      	ble.n	8002254 <__kernel_rem_pio2f+0x2d8>
+ 800224a:	ece0 7a01 	vstmia	r0!, {s15}
+ 800224e:	f10c 0c01 	add.w	ip, ip, #1
+ 8002252:	e7e1      	b.n	8002218 <__kernel_rem_pio2f+0x29c>
+ 8002254:	ecfe 6a01 	vldmia	lr!, {s13}
+ 8002258:	ed39 7a01 	vldmdb	r9!, {s14}
+ 800225c:	3401      	adds	r4, #1
+ 800225e:	eee6 7a87 	vfma.f32	s15, s13, s14
+ 8002262:	e7f0      	b.n	8002246 <__kernel_rem_pio2f+0x2ca>
+ 8002264:	0800297c 	.word	0x0800297c
+ 8002268:	08002950 	.word	0x08002950
+ 800226c:	43800000 	.word	0x43800000
+ 8002270:	3b800000 	.word	0x3b800000
+ 8002274:	00000000 	.word	0x00000000
+ 8002278:	9b02      	ldr	r3, [sp, #8]
+ 800227a:	eeb0 0a48 	vmov.f32	s0, s16
+ 800227e:	eba3 0008 	sub.w	r0, r3, r8
+ 8002282:	f000 f8e3 	bl	800244c <scalbnf>
+ 8002286:	ed1f 7a07 	vldr	s14, [pc, #-28]	@ 800226c <__kernel_rem_pio2f+0x2f0>
+ 800228a:	eeb4 0ac7 	vcmpe.f32	s0, s14
+ 800228e:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 8002292:	db19      	blt.n	80022c8 <__kernel_rem_pio2f+0x34c>
+ 8002294:	ed5f 7a0a 	vldr	s15, [pc, #-40]	@ 8002270 <__kernel_rem_pio2f+0x2f4>
+ 8002298:	ee60 7a27 	vmul.f32	s15, s0, s15
+ 800229c:	aa08      	add	r2, sp, #32
+ 800229e:	eefd 7ae7 	vcvt.s32.f32	s15, s15
+ 80022a2:	3508      	adds	r5, #8
+ 80022a4:	eef8 7ae7 	vcvt.f32.s32	s15, s15
+ 80022a8:	eea7 0ac7 	vfms.f32	s0, s15, s14
+ 80022ac:	eefd 7ae7 	vcvt.s32.f32	s15, s15
+ 80022b0:	eebd 0ac0 	vcvt.s32.f32	s0, s0
+ 80022b4:	ee10 3a10 	vmov	r3, s0
+ 80022b8:	f842 3024 	str.w	r3, [r2, r4, lsl #2]
+ 80022bc:	ee17 3a90 	vmov	r3, s15
+ 80022c0:	3401      	adds	r4, #1
+ 80022c2:	f842 3024 	str.w	r3, [r2, r4, lsl #2]
+ 80022c6:	e74c      	b.n	8002162 <__kernel_rem_pio2f+0x1e6>
+ 80022c8:	eebd 0ac0 	vcvt.s32.f32	s0, s0
+ 80022cc:	aa08      	add	r2, sp, #32
+ 80022ce:	ee10 3a10 	vmov	r3, s0
+ 80022d2:	e7f6      	b.n	80022c2 <__kernel_rem_pio2f+0x346>
+ 80022d4:	a808      	add	r0, sp, #32
+ 80022d6:	f850 0023 	ldr.w	r0, [r0, r3, lsl #2]
+ 80022da:	9001      	str	r0, [sp, #4]
+ 80022dc:	ee07 0a90 	vmov	s15, r0
+ 80022e0:	eef8 7ae7 	vcvt.f32.s32	s15, s15
+ 80022e4:	3b01      	subs	r3, #1
+ 80022e6:	ee67 7a80 	vmul.f32	s15, s15, s0
+ 80022ea:	ee20 0a07 	vmul.f32	s0, s0, s14
+ 80022ee:	ed62 7a01 	vstmdb	r2!, {s15}
+ 80022f2:	e743      	b.n	800217c <__kernel_rem_pio2f+0x200>
+ 80022f4:	ecfc 6a01 	vldmia	ip!, {s13}
+ 80022f8:	ecb5 7a01 	vldmia	r5!, {s14}
+ 80022fc:	eee6 7a87 	vfma.f32	s15, s13, s14
+ 8002300:	3001      	adds	r0, #1
+ 8002302:	4550      	cmp	r0, sl
+ 8002304:	dc01      	bgt.n	800230a <__kernel_rem_pio2f+0x38e>
+ 8002306:	4290      	cmp	r0, r2
+ 8002308:	ddf4      	ble.n	80022f4 <__kernel_rem_pio2f+0x378>
+ 800230a:	a858      	add	r0, sp, #352	@ 0x160
+ 800230c:	eb00 0282 	add.w	r2, r0, r2, lsl #2
+ 8002310:	ed42 7a28 	vstr	s15, [r2, #-160]	@ 0xffffff60
+ 8002314:	3b01      	subs	r3, #1
+ 8002316:	e735      	b.n	8002184 <__kernel_rem_pio2f+0x208>
+ 8002318:	9b66      	ldr	r3, [sp, #408]	@ 0x198
+ 800231a:	2b02      	cmp	r3, #2
+ 800231c:	dc09      	bgt.n	8002332 <__kernel_rem_pio2f+0x3b6>
+ 800231e:	2b00      	cmp	r3, #0
+ 8002320:	dc27      	bgt.n	8002372 <__kernel_rem_pio2f+0x3f6>
+ 8002322:	d040      	beq.n	80023a6 <__kernel_rem_pio2f+0x42a>
+ 8002324:	f009 0007 	and.w	r0, r9, #7
+ 8002328:	b059      	add	sp, #356	@ 0x164
+ 800232a:	ecbd 8b04 	vpop	{d8-d9}
+ 800232e:	e8bd 8ff0 	ldmia.w	sp!, {r4, r5, r6, r7, r8, r9, sl, fp, pc}
+ 8002332:	9b66      	ldr	r3, [sp, #408]	@ 0x198
+ 8002334:	2b03      	cmp	r3, #3
+ 8002336:	d1f5      	bne.n	8002324 <__kernel_rem_pio2f+0x3a8>
+ 8002338:	aa30      	add	r2, sp, #192	@ 0xc0
+ 800233a:	1f0b      	subs	r3, r1, #4
+ 800233c:	4413      	add	r3, r2
+ 800233e:	461a      	mov	r2, r3
+ 8002340:	4620      	mov	r0, r4
+ 8002342:	2800      	cmp	r0, #0
+ 8002344:	dc50      	bgt.n	80023e8 <__kernel_rem_pio2f+0x46c>
+ 8002346:	4622      	mov	r2, r4
+ 8002348:	2a01      	cmp	r2, #1
+ 800234a:	dc5d      	bgt.n	8002408 <__kernel_rem_pio2f+0x48c>
+ 800234c:	ab30      	add	r3, sp, #192	@ 0xc0
+ 800234e:	ed5f 7a37 	vldr	s15, [pc, #-220]	@ 8002274 <__kernel_rem_pio2f+0x2f8>
+ 8002352:	440b      	add	r3, r1
+ 8002354:	2c01      	cmp	r4, #1
+ 8002356:	dc67      	bgt.n	8002428 <__kernel_rem_pio2f+0x4ac>
+ 8002358:	eddd 6a30 	vldr	s13, [sp, #192]	@ 0xc0
+ 800235c:	ed9d 7a31 	vldr	s14, [sp, #196]	@ 0xc4
+ 8002360:	2e00      	cmp	r6, #0
+ 8002362:	d167      	bne.n	8002434 <__kernel_rem_pio2f+0x4b8>
+ 8002364:	edc7 6a00 	vstr	s13, [r7]
+ 8002368:	ed87 7a01 	vstr	s14, [r7, #4]
+ 800236c:	edc7 7a02 	vstr	s15, [r7, #8]
+ 8002370:	e7d8      	b.n	8002324 <__kernel_rem_pio2f+0x3a8>
+ 8002372:	ab30      	add	r3, sp, #192	@ 0xc0
+ 8002374:	ed1f 7a41 	vldr	s14, [pc, #-260]	@ 8002274 <__kernel_rem_pio2f+0x2f8>
+ 8002378:	440b      	add	r3, r1
+ 800237a:	4622      	mov	r2, r4
+ 800237c:	2a00      	cmp	r2, #0
+ 800237e:	da24      	bge.n	80023ca <__kernel_rem_pio2f+0x44e>
+ 8002380:	b34e      	cbz	r6, 80023d6 <__kernel_rem_pio2f+0x45a>
+ 8002382:	eef1 7a47 	vneg.f32	s15, s14
+ 8002386:	edc7 7a00 	vstr	s15, [r7]
+ 800238a:	eddd 7a30 	vldr	s15, [sp, #192]	@ 0xc0
+ 800238e:	ee77 7ac7 	vsub.f32	s15, s15, s14
+ 8002392:	aa31      	add	r2, sp, #196	@ 0xc4
+ 8002394:	2301      	movs	r3, #1
+ 8002396:	429c      	cmp	r4, r3
+ 8002398:	da20      	bge.n	80023dc <__kernel_rem_pio2f+0x460>
+ 800239a:	b10e      	cbz	r6, 80023a0 <__kernel_rem_pio2f+0x424>
+ 800239c:	eef1 7a67 	vneg.f32	s15, s15
+ 80023a0:	edc7 7a01 	vstr	s15, [r7, #4]
+ 80023a4:	e7be      	b.n	8002324 <__kernel_rem_pio2f+0x3a8>
+ 80023a6:	ab30      	add	r3, sp, #192	@ 0xc0
+ 80023a8:	ed5f 7a4e 	vldr	s15, [pc, #-312]	@ 8002274 <__kernel_rem_pio2f+0x2f8>
+ 80023ac:	440b      	add	r3, r1
+ 80023ae:	2c00      	cmp	r4, #0
+ 80023b0:	da05      	bge.n	80023be <__kernel_rem_pio2f+0x442>
+ 80023b2:	b10e      	cbz	r6, 80023b8 <__kernel_rem_pio2f+0x43c>
+ 80023b4:	eef1 7a67 	vneg.f32	s15, s15
+ 80023b8:	edc7 7a00 	vstr	s15, [r7]
+ 80023bc:	e7b2      	b.n	8002324 <__kernel_rem_pio2f+0x3a8>
+ 80023be:	ed33 7a01 	vldmdb	r3!, {s14}
+ 80023c2:	3c01      	subs	r4, #1
+ 80023c4:	ee77 7a87 	vadd.f32	s15, s15, s14
+ 80023c8:	e7f1      	b.n	80023ae <__kernel_rem_pio2f+0x432>
+ 80023ca:	ed73 7a01 	vldmdb	r3!, {s15}
+ 80023ce:	3a01      	subs	r2, #1
+ 80023d0:	ee37 7a27 	vadd.f32	s14, s14, s15
+ 80023d4:	e7d2      	b.n	800237c <__kernel_rem_pio2f+0x400>
+ 80023d6:	eef0 7a47 	vmov.f32	s15, s14
+ 80023da:	e7d4      	b.n	8002386 <__kernel_rem_pio2f+0x40a>
+ 80023dc:	ecb2 7a01 	vldmia	r2!, {s14}
+ 80023e0:	3301      	adds	r3, #1
+ 80023e2:	ee77 7a87 	vadd.f32	s15, s15, s14
+ 80023e6:	e7d6      	b.n	8002396 <__kernel_rem_pio2f+0x41a>
+ 80023e8:	ed72 7a01 	vldmdb	r2!, {s15}
+ 80023ec:	edd2 6a01 	vldr	s13, [r2, #4]
+ 80023f0:	ee37 7aa6 	vadd.f32	s14, s15, s13
+ 80023f4:	3801      	subs	r0, #1
+ 80023f6:	ee77 7ac7 	vsub.f32	s15, s15, s14
+ 80023fa:	ed82 7a00 	vstr	s14, [r2]
+ 80023fe:	ee77 7aa6 	vadd.f32	s15, s15, s13
+ 8002402:	edc2 7a01 	vstr	s15, [r2, #4]
+ 8002406:	e79c      	b.n	8002342 <__kernel_rem_pio2f+0x3c6>
+ 8002408:	ed73 7a01 	vldmdb	r3!, {s15}
+ 800240c:	edd3 6a01 	vldr	s13, [r3, #4]
+ 8002410:	ee37 7aa6 	vadd.f32	s14, s15, s13
+ 8002414:	3a01      	subs	r2, #1
+ 8002416:	ee77 7ac7 	vsub.f32	s15, s15, s14
+ 800241a:	ed83 7a00 	vstr	s14, [r3]
+ 800241e:	ee77 7aa6 	vadd.f32	s15, s15, s13
+ 8002422:	edc3 7a01 	vstr	s15, [r3, #4]
+ 8002426:	e78f      	b.n	8002348 <__kernel_rem_pio2f+0x3cc>
+ 8002428:	ed33 7a01 	vldmdb	r3!, {s14}
+ 800242c:	3c01      	subs	r4, #1
+ 800242e:	ee77 7a87 	vadd.f32	s15, s15, s14
+ 8002432:	e78f      	b.n	8002354 <__kernel_rem_pio2f+0x3d8>
+ 8002434:	eef1 6a66 	vneg.f32	s13, s13
+ 8002438:	eeb1 7a47 	vneg.f32	s14, s14
+ 800243c:	edc7 6a00 	vstr	s13, [r7]
+ 8002440:	ed87 7a01 	vstr	s14, [r7, #4]
+ 8002444:	eef1 7a67 	vneg.f32	s15, s15
+ 8002448:	e790      	b.n	800236c <__kernel_rem_pio2f+0x3f0>
+ 800244a:	bf00      	nop
+
+0800244c <scalbnf>:
+ 800244c:	ee10 3a10 	vmov	r3, s0
+ 8002450:	f033 4200 	bics.w	r2, r3, #2147483648	@ 0x80000000
+ 8002454:	d02b      	beq.n	80024ae <scalbnf+0x62>
+ 8002456:	f1b2 4fff 	cmp.w	r2, #2139095040	@ 0x7f800000
+ 800245a:	d302      	bcc.n	8002462 <scalbnf+0x16>
+ 800245c:	ee30 0a00 	vadd.f32	s0, s0, s0
+ 8002460:	4770      	bx	lr
+ 8002462:	f013 4fff 	tst.w	r3, #2139095040	@ 0x7f800000
+ 8002466:	d123      	bne.n	80024b0 <scalbnf+0x64>
+ 8002468:	4b24      	ldr	r3, [pc, #144]	@ (80024fc <scalbnf+0xb0>)
+ 800246a:	eddf 7a25 	vldr	s15, [pc, #148]	@ 8002500 <scalbnf+0xb4>
+ 800246e:	4298      	cmp	r0, r3
+ 8002470:	ee20 0a27 	vmul.f32	s0, s0, s15
+ 8002474:	db17      	blt.n	80024a6 <scalbnf+0x5a>
+ 8002476:	ee10 3a10 	vmov	r3, s0
+ 800247a:	f3c3 52c7 	ubfx	r2, r3, #23, #8
+ 800247e:	3a19      	subs	r2, #25
+ 8002480:	f24c 3150 	movw	r1, #50000	@ 0xc350
+ 8002484:	4288      	cmp	r0, r1
+ 8002486:	dd15      	ble.n	80024b4 <scalbnf+0x68>
+ 8002488:	eddf 7a1e 	vldr	s15, [pc, #120]	@ 8002504 <scalbnf+0xb8>
+ 800248c:	eddf 6a1e 	vldr	s13, [pc, #120]	@ 8002508 <scalbnf+0xbc>
+ 8002490:	ee10 3a10 	vmov	r3, s0
+ 8002494:	eeb0 7a67 	vmov.f32	s14, s15
+ 8002498:	2b00      	cmp	r3, #0
+ 800249a:	bfb8      	it	lt
+ 800249c:	eef0 7a66 	vmovlt.f32	s15, s13
+ 80024a0:	ee27 0a87 	vmul.f32	s0, s15, s14
+ 80024a4:	4770      	bx	lr
+ 80024a6:	eddf 7a19 	vldr	s15, [pc, #100]	@ 800250c <scalbnf+0xc0>
+ 80024aa:	ee27 0a80 	vmul.f32	s0, s15, s0
+ 80024ae:	4770      	bx	lr
+ 80024b0:	0dd2      	lsrs	r2, r2, #23
+ 80024b2:	e7e5      	b.n	8002480 <scalbnf+0x34>
+ 80024b4:	4410      	add	r0, r2
+ 80024b6:	28fe      	cmp	r0, #254	@ 0xfe
+ 80024b8:	dce6      	bgt.n	8002488 <scalbnf+0x3c>
+ 80024ba:	2800      	cmp	r0, #0
+ 80024bc:	dd06      	ble.n	80024cc <scalbnf+0x80>
+ 80024be:	f023 43ff 	bic.w	r3, r3, #2139095040	@ 0x7f800000
+ 80024c2:	ea43 53c0 	orr.w	r3, r3, r0, lsl #23
+ 80024c6:	ee00 3a10 	vmov	s0, r3
+ 80024ca:	4770      	bx	lr
+ 80024cc:	f110 0f16 	cmn.w	r0, #22
+ 80024d0:	da09      	bge.n	80024e6 <scalbnf+0x9a>
+ 80024d2:	eddf 7a0e 	vldr	s15, [pc, #56]	@ 800250c <scalbnf+0xc0>
+ 80024d6:	eddf 6a0e 	vldr	s13, [pc, #56]	@ 8002510 <scalbnf+0xc4>
+ 80024da:	ee10 3a10 	vmov	r3, s0
+ 80024de:	eeb0 7a67 	vmov.f32	s14, s15
+ 80024e2:	2b00      	cmp	r3, #0
+ 80024e4:	e7d9      	b.n	800249a <scalbnf+0x4e>
+ 80024e6:	3019      	adds	r0, #25
+ 80024e8:	f023 43ff 	bic.w	r3, r3, #2139095040	@ 0x7f800000
+ 80024ec:	ea43 53c0 	orr.w	r3, r3, r0, lsl #23
+ 80024f0:	ed9f 0a08 	vldr	s0, [pc, #32]	@ 8002514 <scalbnf+0xc8>
+ 80024f4:	ee07 3a90 	vmov	s15, r3
+ 80024f8:	e7d7      	b.n	80024aa <scalbnf+0x5e>
+ 80024fa:	bf00      	nop
+ 80024fc:	ffff3cb0 	.word	0xffff3cb0
+ 8002500:	4c000000 	.word	0x4c000000
+ 8002504:	7149f2ca 	.word	0x7149f2ca
+ 8002508:	f149f2ca 	.word	0xf149f2ca
+ 800250c:	0da24260 	.word	0x0da24260
+ 8002510:	8da24260 	.word	0x8da24260
+ 8002514:	33000000 	.word	0x33000000
+
+08002518 <floorf>:
+ 8002518:	ee10 3a10 	vmov	r3, s0
+ 800251c:	f3c3 52c7 	ubfx	r2, r3, #23, #8
+ 8002520:	3a7f      	subs	r2, #127	@ 0x7f
+ 8002522:	2a16      	cmp	r2, #22
+ 8002524:	f023 4100 	bic.w	r1, r3, #2147483648	@ 0x80000000
+ 8002528:	dc2b      	bgt.n	8002582 <floorf+0x6a>
+ 800252a:	2a00      	cmp	r2, #0
+ 800252c:	da12      	bge.n	8002554 <floorf+0x3c>
+ 800252e:	eddf 7a19 	vldr	s15, [pc, #100]	@ 8002594 <floorf+0x7c>
+ 8002532:	ee30 0a27 	vadd.f32	s0, s0, s15
+ 8002536:	eeb5 0ac0 	vcmpe.f32	s0, #0.0
+ 800253a:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 800253e:	dd06      	ble.n	800254e <floorf+0x36>
+ 8002540:	2b00      	cmp	r3, #0
+ 8002542:	da24      	bge.n	800258e <floorf+0x76>
+ 8002544:	2900      	cmp	r1, #0
+ 8002546:	4b14      	ldr	r3, [pc, #80]	@ (8002598 <floorf+0x80>)
+ 8002548:	bf08      	it	eq
+ 800254a:	f04f 4300 	moveq.w	r3, #2147483648	@ 0x80000000
+ 800254e:	ee00 3a10 	vmov	s0, r3
+ 8002552:	4770      	bx	lr
+ 8002554:	4911      	ldr	r1, [pc, #68]	@ (800259c <floorf+0x84>)
+ 8002556:	4111      	asrs	r1, r2
+ 8002558:	420b      	tst	r3, r1
+ 800255a:	d0fa      	beq.n	8002552 <floorf+0x3a>
+ 800255c:	eddf 7a0d 	vldr	s15, [pc, #52]	@ 8002594 <floorf+0x7c>
+ 8002560:	ee30 0a27 	vadd.f32	s0, s0, s15
+ 8002564:	eeb5 0ac0 	vcmpe.f32	s0, #0.0
+ 8002568:	eef1 fa10 	vmrs	APSR_nzcv, fpscr
+ 800256c:	ddef      	ble.n	800254e <floorf+0x36>
+ 800256e:	2b00      	cmp	r3, #0
+ 8002570:	bfbe      	ittt	lt
+ 8002572:	f44f 0000 	movlt.w	r0, #8388608	@ 0x800000
+ 8002576:	fa40 f202 	asrlt.w	r2, r0, r2
+ 800257a:	189b      	addlt	r3, r3, r2
+ 800257c:	ea23 0301 	bic.w	r3, r3, r1
+ 8002580:	e7e5      	b.n	800254e <floorf+0x36>
+ 8002582:	f1b1 4fff 	cmp.w	r1, #2139095040	@ 0x7f800000
+ 8002586:	d3e4      	bcc.n	8002552 <floorf+0x3a>
+ 8002588:	ee30 0a00 	vadd.f32	s0, s0, s0
+ 800258c:	4770      	bx	lr
+ 800258e:	2300      	movs	r3, #0
+ 8002590:	e7dd      	b.n	800254e <floorf+0x36>
+ 8002592:	bf00      	nop
+ 8002594:	7149f2ca 	.word	0x7149f2ca
+ 8002598:	bf800000 	.word	0xbf800000
+ 800259c:	007fffff 	.word	0x007fffff
+
+080025a0 <_init>:
+ 80025a0:	b5f8      	push	{r3, r4, r5, r6, r7, lr}
+ 80025a2:	bf00      	nop
+ 80025a4:	bcf8      	pop	{r3, r4, r5, r6, r7}
+ 80025a6:	bc08      	pop	{r3}
+ 80025a8:	469e      	mov	lr, r3
+ 80025aa:	4770      	bx	lr
+
+080025ac <_fini>:
+ 80025ac:	b5f8      	push	{r3, r4, r5, r6, r7, lr}
+ 80025ae:	bf00      	nop
+ 80025b0:	bcf8      	pop	{r3, r4, r5, r6, r7}
+ 80025b2:	bc08      	pop	{r3}
+ 80025b4:	469e      	mov	lr, r3
+ 80025b6:	4770      	bx	lr

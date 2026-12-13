@@ -1,0 +1,5 @@
+../Core/Src/mpu6050.c:11:6:mpu6050_i2c3_init	40	static
+../Core/Src/mpu6050.c:42:9:mpu6050_initConfig	32	static
+../Core/Src/mpu6050.c:67:9:read_mpu	64	static
+../Core/Src/mpu6050.c:99:6:mpu6050_calibrate_gz	32	static
+../Core/Src/mpu6050.c:121:6:mpu6050_update_heading	32	static

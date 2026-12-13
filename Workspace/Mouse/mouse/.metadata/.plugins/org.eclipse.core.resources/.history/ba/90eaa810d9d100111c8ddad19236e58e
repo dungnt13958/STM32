@@ -1,0 +1,405 @@
+#include "motion.h"
+#include "motor.h"
+#include "mpu6500.h"
+#include "ir_sensor.h"
+
+volatile uint32_t sys_tick_ms        = 0U;
+volatile RobotPose_t robot_pose      = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+volatile float target_heading_rad    = 0.0f;
+
+volatile float actual_pwm_l          = 0.0f;
+volatile float actual_pwm_r          = 0.0f;
+volatile float debug_traveled_mm     = 0.0f;
+
+volatile float debug_turn_deg_gyro   = 0.0f;
+volatile float debug_turn_deg_enc    = 0.0f;
+volatile float debug_turn_deg_fused  = 0.0f;
+volatile float debug_heading_err_deg = 0.0f;
+
+float v_linear = V_BASE;
+float v_base   = V_BASE;
+float v_max    = V_MAX_LIMIT;
+float v_min    = V_MIN_LIMIT;
+float a_accel  = ACCEL_A;
+float L        = L_WHEEL_TRACK;
+float k_weight = K_IR_WEIGHT;
+
+float vr1 = 0.0f, vl1 = 0.0f;
+float vr2 = 0.0f, vl2 = 0.0f;
+float vr  = 0.0f, vl  = 0.0f;
+
+static const float dt_global             = 0.005f;
+static float v_target_state              = V_TARGET_DEFAULT;
+
+static float err_w_integral              = 0.0f;
+static volatile float traveled_mm        = 0.0f;
+static float prev_traveled_mm            = 0.0f;
+static volatile float target_dist_mm     = 0.0f;
+static volatile uint8_t brake_at_target  = 0U; // 0: Chạy thông ô không phanh, 1: Giảm tốc dừng ở tâm ô
+
+static volatile uint8_t is_moving_forward = 0U;
+static volatile uint8_t is_turning        = 0U;
+static float turn_radius_R                = 0.0f;
+static float turn_base_speed              = 0.0f;
+
+float V_Linear(float v_target)
+{
+    float remain_mm = target_dist_mm - traveled_mm;
+    if (remain_mm < 0.0f) remain_mm = 0.0f;
+
+    float decel_dist_mm = ((v_linear * v_linear) - (v_base * v_base)) / (2.0f * a_accel);
+
+    /* Chỉ giảm tốc khi brake_at_target == 1 (cần dừng ở ô hiện tại để rẽ hoặc tới đích) */
+    if (brake_at_target && (remain_mm <= decel_dist_mm) && (target_dist_mm > 0.0f))
+    {
+        v_linear -= (a_accel * dt_global);
+        if (v_linear < v_base)
+        {
+            v_linear = v_base;
+        }
+    }
+    else if (v_linear < v_target)
+    {
+        v_linear += (a_accel * dt_global);
+        if (v_linear > v_target)
+        {
+            v_linear = v_target;
+        }
+    }
+    else
+    {
+        v_linear = v_target;
+    }
+
+    robot_pose.v_linear = v_linear;
+    return v_linear;
+}
+
+void Motion_FD_IMU(float v_target, float dt, float rad_target)
+{
+    v_linear = V_Linear(v_target);
+
+    float gz_rad_s       = MPU_Get_Calibrated_GZ_RadS();
+    robot_pose.w_angular = gz_rad_s;
+    robot_pose.theta     = MPU_Wrap_To_Pi(robot_pose.theta + (gz_rad_s * dt));
+
+    float err_w           = MPU_Wrap_To_Pi(rad_target - robot_pose.theta);
+    debug_heading_err_deg = err_w * (180.0f / (float)M_PI);
+
+    err_w_integral += err_w * dt;
+    if (err_w_integral > 0.8f)  err_w_integral = 0.8f;
+    if (err_w_integral < -0.8f) err_w_integral = -0.8f;
+
+    float delta_w = (IMU_KP * err_w) + (IMU_KI * err_w_integral) - (IMU_KD * gz_rad_s);
+
+    vr1 = v_linear + (delta_w * L) * 0.5f;
+    vl1 = v_linear - (delta_w * L) * 0.5f;
+}
+
+void Motion_FD_IR(float v_lin)
+{
+    float delta = 0.0f;
+    float l_100 = sensor.norm_l; // Mốc chuẩn đứng giữa = 38.4
+    float r_100 = sensor.norm_r; // Mốc chuẩn đứng giữa = 34.2
+
+    if (sensor.Active)
+    {
+        bool has_l = (l_100 >= STEER_WALL_LEFT_MIN);
+        bool has_r = (r_100 >= STEER_WALL_RIGHT_MIN);
+
+        /* Hai bên cùng có tường: Cân bằng xe đi chính giữa hành lang */
+        if (has_l && has_r)
+        {
+            delta = (r_100 - WALL_TARGET_R) - (l_100 - WALL_TARGET_L);
+        }
+        /* Chỉ có tường bên trái */
+        else if (has_l)
+        {
+            delta = WALL_TARGET_L - l_100;
+        }
+        /* Chỉ có tường bên phải */
+        else if (has_r)
+        {
+            delta = r_100 - WALL_TARGET_R;
+        }
+
+        delta *= 6.0f;
+    }
+
+    vl2 = v_lin - delta;
+    vr2 = v_lin + delta;
+}
+
+void V_FORWARD(void)
+{
+
+    vr = (vr1 + (k_weight * vr2));
+    vl = (vl1 + (k_weight * vl2));
+}
+
+void norm(void)
+{
+    if (fabsf(vr) > 0.001f)
+    {
+        if (vr > v_max)
+        {
+            vl = (vl / vr) * v_max;
+            vr = v_max;
+        }
+        else if (vr < v_min && vr > 0.0f)
+        {
+            vl = (vl / vr) * v_min;
+            vr = v_min;
+        }
+    }
+
+    if (fabsf(vl) > 0.001f)
+    {
+        if (vl > v_max)
+        {
+            vr = (vr / vl) * v_max;
+            vl = v_max;
+        }
+        else if (vl < v_min && vl > 0.0f)
+        {
+            vr = (vr / vl) * v_min;
+            vl = v_min;
+        }
+    }
+}
+
+void turn(float R, float v_turn_base)
+{
+    if (fabsf((2.0f * R) - L) < 0.001f)
+    {
+        vl = 0.0f;
+        vr = 2.0f * v_turn_base;
+        return;
+    }
+
+    float k_turn = ((2.0f * R) + L) / ((2.0f * R) - L);
+
+    if (fabsf(R) < 0.001f)
+    {
+        vl = v_turn_base;
+        vr = k_turn * vl;
+    }
+    else
+    {
+        vl = (2.0f * v_turn_base) / (1.0f + k_turn);
+        vr = k_turn * vl;
+    }
+}
+
+void Motion_Init(void)
+{
+    Encoder_Reset();
+    v_linear             = v_base;
+    robot_pose.x         = 0.0f;
+    robot_pose.y         = 0.0f;
+    robot_pose.theta     = 0.0f;
+    robot_pose.v_linear  = 0.0f;
+    robot_pose.w_angular = 0.0f;
+    target_heading_rad   = 0.0f;
+    err_w_integral       = 0.0f;
+
+    SystemCoreClockUpdate();
+    SysTick_Config(SystemCoreClock / 200U);
+    NVIC_SetPriority(SysTick_IRQn, 0U);
+}
+
+void Motion_SysTick_Handler_5ms(void)
+{
+    sys_tick_ms += 5U;
+
+    /* Quét cảm biến IR định kỳ 5ms tại một nơi duy nhất để không bao giờ bị treo ADC */
+    if (sensor.Active)
+    {
+        IR_Update();
+    }
+
+    float enc_l = fabsf((float)Encoder_Get_Left_Count());
+    float enc_r = fabsf((float)Encoder_Get_Right_Count());
+    traveled_mm = (0.5f * (enc_l + enc_r)) / PULSES_PER_MM;
+    debug_traveled_mm = traveled_mm;
+
+    float ds = traveled_mm - prev_traveled_mm;
+    prev_traveled_mm = traveled_mm;
+
+    if (is_moving_forward)
+    {
+        Motion_FD_IMU(v_target_state, dt_global, target_heading_rad);
+        Motion_FD_IR(v_linear);
+        V_FORWARD();
+        norm();
+
+        robot_pose.x += ds * cosf(robot_pose.theta);
+        robot_pose.y += ds * sinf(robot_pose.theta);
+
+        actual_pwm_l = vl;
+        actual_pwm_r = vr;
+        Motor_Set_Speeds((int16_t)vl, (int16_t)vr);
+    }
+    else if (is_turning)
+    {
+        float gz_rad_s       = MPU_Get_Calibrated_GZ_RadS();
+        robot_pose.w_angular = gz_rad_s;
+        robot_pose.theta     = MPU_Wrap_To_Pi(robot_pose.theta + (gz_rad_s * dt_global));
+
+        turn(turn_radius_R, turn_base_speed);
+
+        actual_pwm_l = vl;
+        actual_pwm_r = vr;
+        Motor_Set_Speeds((int16_t)vl, (int16_t)vr);
+    }
+}
+
+void Motion_Delay_MS(uint32_t ms)
+{
+    uint32_t start = sys_tick_ms;
+    while ((sys_tick_ms - start) < ms) { __NOP(); }
+}
+
+void Motion_Start_Continuous_Straight(float first_cell_mm)
+{
+    __disable_irq();
+    Encoder_Reset();
+    traveled_mm       = 0.0f;
+    debug_traveled_mm = 0.0f;
+    prev_traveled_mm  = 0.0f;
+    target_dist_mm    = first_cell_mm;
+    v_target_state    = V_TARGET_DEFAULT;
+    v_linear          = v_base;
+    err_w_integral    = 0.0f;
+    brake_at_target   = 0U; // Mặc định chạy xuyên tâm ô không phanh
+    is_turning        = 0U;
+    is_moving_forward = 1U;
+    __enable_irq();
+}
+
+void Motion_Extend_Target_MM(float add_mm)
+{
+    __disable_irq();
+    target_dist_mm += add_mm;
+    brake_at_target = 0U;
+    __enable_irq();
+}
+
+void Motion_Lock_Brake_At_Target(void)
+{
+    brake_at_target = 1U;
+}
+
+bool Motion_Has_Reached_Target(void)
+{
+    return (traveled_mm >= target_dist_mm);
+}
+
+void Motion_Stop_Immediate(void)
+{
+    __disable_irq();
+    is_moving_forward = 0U;
+    actual_pwm_l      = 0.0f;
+    actual_pwm_r      = 0.0f;
+    Motor_Short_Brake();
+    __enable_irq();
+
+    Motion_Delay_MS(25U);
+}
+
+void Move_Forward_MM(float dist_mm)
+{
+    if (dist_mm <= 0.0f) return;
+
+    Motion_Start_Continuous_Straight(dist_mm);
+    Motion_Lock_Brake_At_Target();
+
+    uint32_t t_start = sys_tick_ms;
+    while (!Motion_Has_Reached_Target())
+    {
+        if (sensor.Active && sensor.SeeFrontWall && sensor.AtFront3cm)
+        {
+            break;
+        }
+        if ((sys_tick_ms - t_start) > 6000U) break;
+    }
+
+    Motion_Stop_Immediate();
+}
+
+void Move_Forward_One_Cell(void)
+{
+    Move_Forward_MM(CELL_SIZE_MM);
+}
+
+void Turn_Angle_Rad(float delta_rad)
+{
+    if (fabsf(delta_rad) < TURN_TOLERANCE_RAD) return;
+
+    __disable_irq();
+    Encoder_Reset();
+    is_moving_forward = 0U;
+    is_turning        = 1U;
+    turn_radius_R     = 0.0f;
+
+    float dir_sign    = (delta_rad >= 0.0f) ? 1.0f : -1.0f;
+    float target_abs  = fabsf(delta_rad);
+    float stop_target = (target_abs > TURN_STOP_LEAD_RAD) ? (target_abs - TURN_STOP_LEAD_RAD) : target_abs;
+
+    float accum_rad   = 0.0f;
+    float prev_theta  = robot_pose.theta;
+    uint32_t t_start  = sys_tick_ms;
+    uint32_t timeout  = (target_abs > 2.0f) ? 2000U : 1200U;
+    __enable_irq();
+
+    while (1)
+    {
+        float now_theta = robot_pose.theta;
+        accum_rad      += fabsf(MPU_Wrap_To_Pi(now_theta - prev_theta));
+        prev_theta      = now_theta;
+
+        debug_turn_deg_gyro  = accum_rad * (180.0f / (float)M_PI);
+        debug_turn_deg_enc   = Encoder_Get_Turn_Angle_Rad() * (180.0f / (float)M_PI);
+        debug_turn_deg_fused = debug_turn_deg_gyro;
+
+        float remain_rad = stop_target - accum_rad;
+
+        if (remain_rad <= TURN_TOLERANCE_RAD || (sys_tick_ms - t_start) > timeout)
+        {
+            break;
+        }
+
+        float speed = 0.0f;
+        if (remain_rad <= 0.50f)
+        {
+            float ratio = remain_rad / 0.50f;
+            if (ratio < 0.0f) ratio = 0.0f;
+            speed = 250.0f + (520.0f - 250.0f) * sqrtf(ratio);
+        }
+        else
+        {
+            speed = 520.0f;
+        }
+
+        turn_base_speed = -dir_sign * speed;
+        Motion_Delay_MS(5U);
+    }
+
+    __disable_irq();
+    is_turning   = 0U;
+    actual_pwm_l = 0.0f;
+    actual_pwm_r = 0.0f;
+    Motor_Short_Brake();
+    __enable_irq();
+
+    Motion_Delay_MS(30U);
+
+    target_heading_rad = MPU_Wrap_To_Pi(target_heading_rad + delta_rad);
+    float snapped      = roundf(target_heading_rad / (float)(M_PI * 0.5f)) * (float)(M_PI * 0.5f);
+    target_heading_rad = MPU_Wrap_To_Pi(snapped);
+    robot_pose.theta   = target_heading_rad;
+}
+
+void Turn_Left_90(void)    { Turn_Angle_Rad(PI_FLOAT * 0.5f); }
+void Turn_Right_90(void)   { Turn_Angle_Rad(-PI_FLOAT * 0.5f); }
+void Turn_Around_180(void) { Turn_Angle_Rad(-PI_FLOAT); }

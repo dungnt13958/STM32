@@ -1,0 +1,322 @@
+/**
+ * @file    bt_hc05.c
+ * @brief   HC-05 tren STM32F411: nhan lenh + gui encoder / goc (xem bt_hc05.h)
+ *          Khong dung printf / float-format: tu dinh dang so nguyen -> nhanh, an toan trong ISR.
+ */
+#include "bt_hc05.h"
+#include "stm32f4xx.h"
+
+#define BT_TX_BUF_SIZE   256U              /* phai la luy thua cua 2 */
+#define BT_TX_MASK       (BT_TX_BUF_SIZE - 1U)
+#define BT_RX_Q_SIZE     16U               /* phai la luy thua cua 2 */
+#define BT_RX_Q_MASK     (BT_RX_Q_SIZE - 1U)
+
+#define BT_STREAM_PERIOD_TICKS  (((BT_STREAM_PERIOD_MS) < 5U) ? 1U : ((BT_STREAM_PERIOD_MS) / 5U))
+
+/* ---- TX ring buffer: producer = BT_Write (ISR / main, bao ve bang PRIMASK), consumer = USART ISR ---- */
+static volatile uint8_t  bt_tx_buf[BT_TX_BUF_SIZE];
+static volatile uint16_t bt_tx_head = 0U;
+static volatile uint16_t bt_tx_tail = 0U;
+
+/* ---- Hang doi lenh cho main: producer = USART ISR, consumer = main ---- */
+static volatile uint8_t  bt_rx_q[BT_RX_Q_SIZE];
+static volatile uint8_t  bt_rx_head = 0U;
+static volatile uint8_t  bt_rx_tail = 0U;
+
+static volatile uint8_t  bt_ready       = 0U;
+static volatile uint8_t  bt_stream_on   = 0U;
+static volatile uint8_t  bt_send_once   = 0U;
+static volatile uint8_t  bt_send_header = 0U;
+static uint16_t          bt_stream_cnt  = 0U;
+
+/* ================= HAM NOI BO ================= */
+
+static uint32_t bt_pclk_hz(void)
+{
+    static const uint8_t shift_tbl[8] = {0U, 0U, 0U, 0U, 1U, 2U, 3U, 4U};   /* PPRE: 0xx=/1, 100=/2, 101=/4, 110=/8, 111=/16 */
+#if BT_USART_ON_APB2
+    uint32_t ppre = (RCC->CFGR >> RCC_CFGR_PPRE2_Pos) & 7U;
+#else
+    uint32_t ppre = (RCC->CFGR >> RCC_CFGR_PPRE1_Pos) & 7U;
+#endif
+    return SystemCoreClock >> shift_tbl[ppre];      /* SystemCoreClock = HCLK */
+}
+
+static void bt_gpio_af(GPIO_TypeDef *g, uint32_t pin, uint32_t af, uint32_t pull)
+{
+    g->MODER   = (g->MODER   & ~(3U << (pin * 2U))) | (2U << (pin * 2U));     /* alternate function */
+    g->OTYPER &= ~(1U << pin);                                                /* push-pull */
+    g->OSPEEDR = (g->OSPEEDR & ~(3U << (pin * 2U))) | (2U << (pin * 2U));     /* fast */
+    g->PUPDR   = (g->PUPDR   & ~(3U << (pin * 2U))) | (pull << (pin * 2U));
+    g->AFR[pin >> 3U] = (g->AFR[pin >> 3U] & ~(0xFU << ((pin & 7U) * 4U))) | (af << ((pin & 7U) * 4U));
+}
+
+/* Xep NGUYEN ca ban tin vao TX buffer (khong du cho thi bo ca ban tin, khong gui nua chung). */
+static uint8_t BT_Write(const char *data, uint16_t len)
+{
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+
+    uint16_t head = bt_tx_head;
+    uint16_t free_bytes = (uint16_t)((bt_tx_tail - head - 1U) & BT_TX_MASK);
+
+    if (free_bytes < len)
+    {
+        __set_PRIMASK(primask);
+        return 0U;
+    }
+
+    for (uint16_t i = 0U; i < len; i++)
+    {
+        bt_tx_buf[head] = (uint8_t)data[i];
+        head = (uint16_t)((head + 1U) & BT_TX_MASK);
+    }
+    bt_tx_head = head;
+
+    BT_USART->CR1 |= USART_CR1_TXEIE;          /* bat ngat TXE de ISR bom byte ra */
+
+    __set_PRIMASK(primask);
+    return 1U;
+}
+
+/* Xu ly 1 byte nhan duoc (chay trong ISR USART) */
+static void BT_Rx_Byte(uint8_t b)
+{
+    switch (b)
+    {
+    case '1':
+        bt_send_header = 1U;
+        bt_stream_on   = 1U;
+        break;
+    case '0':
+        bt_stream_on = 0U;
+        break;
+    case '?':
+        bt_send_once = 1U;
+        break;
+    case '\r':
+    case '\n':
+    case ' ':
+        break;
+    default:
+    {
+        uint8_t next = (uint8_t)((bt_rx_head + 1U) & BT_RX_Q_MASK);
+        if (next != bt_rx_tail)                /* day thi bo lenh moi */
+        {
+            bt_rx_q[bt_rx_head] = b;
+            bt_rx_head = next;
+        }
+        break;
+    }
+    }
+}
+
+/* ---- Dinh dang so nguyen -> ASCII (khong printf) ---- */
+static char *put_u32(char *p, uint32_t v)
+{
+    char tmp[10];
+    uint8_t n = 0U;
+
+    do
+    {
+        tmp[n++] = (char)('0' + (v % 10U));
+        v /= 10U;
+    } while (v != 0U);
+
+    while (n != 0U)
+    {
+        *p++ = tmp[--n];
+    }
+    return p;
+}
+
+static char *put_i32(char *p, int32_t v)
+{
+    if (v < 0)
+    {
+        *p++ = '-';
+        return put_u32(p, (uint32_t)(-(v + 1)) + 1U);      /* dung ca khi v = INT32_MIN */
+    }
+    return put_u32(p, (uint32_t)v);
+}
+
+/* rad -> do, 2 chu so thap phan (vd: -12.34) */
+static char *put_angle_deg(char *p, float theta_rad)
+{
+    float   x = theta_rad * (18000.0f / 3.14159265f);                   /* 0.01 do */
+    int32_t a = (int32_t)((x >= 0.0f) ? (x + 0.5f) : (x - 0.5f));
+
+    if (a < 0)
+    {
+        *p++ = '-';
+        a = -a;
+    }
+    p = put_u32(p, (uint32_t)(a / 100));
+    *p++ = '.';
+    *p++ = (char)('0' + ((a / 10) % 10));
+    *p++ = (char)('0' + (a % 10));
+    return p;
+}
+
+/* ================= API ================= */
+
+void BT_Init(uint32_t baud)
+{
+    BT_GPIO_CLK_EN();
+    BT_USART_CLK_EN();
+    (void)RCC->AHB1ENR;                        /* doc lai de cho xung clock on dinh */
+
+    bt_gpio_af(BT_GPIO, BT_TX_PIN, BT_GPIO_AF, 0U);   /* TX: khong keo */
+    bt_gpio_af(BT_GPIO, BT_RX_PIN, BT_GPIO_AF, 1U);   /* RX: keo len (idle = 1 khi chua noi HC-05) */
+
+    bt_tx_head = bt_tx_tail = 0U;
+    bt_rx_head = bt_rx_tail = 0U;
+    bt_send_once   = 0U;
+    bt_send_header = 0U;
+    bt_stream_cnt  = 0U;
+    bt_stream_on   = (BT_STREAM_DEFAULT_ON != 0U) ? 1U : 0U;
+    if (bt_stream_on != 0U)
+    {
+        bt_send_header = 1U;
+    }
+
+    BT_USART->CR1 = 0U;
+    BT_USART->CR2 = 0U;                        /* 1 stop bit */
+    BT_USART->CR3 = 0U;
+    BT_USART->BRR = (bt_pclk_hz() + (baud / 2U)) / baud;    /* OVER8 = 0: BRR = fck / baud */
+    BT_USART->CR1 = USART_CR1_UE | USART_CR1_TE | USART_CR1_RE | USART_CR1_RXNEIE;
+
+    NVIC_SetPriority(BT_USART_IRQn, BT_IRQ_PRIORITY);
+    NVIC_EnableIRQ(BT_USART_IRQn);
+
+    bt_ready = 1U;
+}
+
+void BT_Tick_5ms(uint32_t t_ms, int32_t enc_l, int32_t enc_r, float theta_rad)
+{
+    if (bt_ready == 0U)
+    {
+        return;
+    }
+
+    if (bt_send_header != 0U)
+    {
+        static const char hdr[] = "t_ms,enc_l,enc_r,angle_deg\r\n";
+        bt_send_header = 0U;
+        (void)BT_Write(hdr, (uint16_t)(sizeof(hdr) - 1U));
+    }
+
+    uint8_t due = 0U;
+
+    if (bt_send_once != 0U)
+    {
+        bt_send_once = 0U;
+        due = 1U;
+    }
+
+    if (bt_stream_on != 0U)
+    {
+        if (++bt_stream_cnt >= BT_STREAM_PERIOD_TICKS)
+        {
+            bt_stream_cnt = 0U;
+            due = 1U;
+        }
+    }
+    else
+    {
+        bt_stream_cnt = 0U;
+    }
+
+    if (due == 0U)
+    {
+        return;
+    }
+
+    char  buf[56];                              /* toi da ~44 ky tu */
+    char *p = buf;
+
+    p = put_u32(p, t_ms);        *p++ = ',';
+    p = put_i32(p, enc_l);       *p++ = ',';
+    p = put_i32(p, enc_r);       *p++ = ',';
+    p = put_angle_deg(p, theta_rad);
+    *p++ = '\r';
+    *p++ = '\n';
+
+    (void)BT_Write(buf, (uint16_t)(p - buf));
+}
+
+void BT_Stream_Enable(uint8_t on)
+{
+    if (on != 0U)
+    {
+        bt_stream_cnt  = 0U;
+        bt_send_header = 1U;
+        bt_stream_on   = 1U;
+    }
+    else
+    {
+        bt_stream_on = 0U;
+    }
+}
+
+char BT_Get_Command(void)
+{
+    if (bt_rx_tail == bt_rx_head)
+    {
+        return 0;
+    }
+
+    char c = (char)bt_rx_q[bt_rx_tail];
+    bt_rx_tail = (uint8_t)((bt_rx_tail + 1U) & BT_RX_Q_MASK);
+    return c;
+}
+
+uint8_t BT_Send_String(const char *s)
+{
+    uint16_t len = 0U;
+
+    while ((s[len] != '\0') && (len < (BT_TX_BUF_SIZE - 1U)))
+    {
+        len++;
+    }
+    return BT_Write(s, len);
+}
+
+/* ================= NGAT USART ================= */
+void BT_USART_IRQHandler(void)
+{
+    uint32_t sr = BT_USART->SR;
+
+    /* RX: doc DR de xoa RXNE va cac co loi (ORE/FE/NE) da doc trong SR. Byte loi thi bo. */
+    if ((sr & (USART_SR_RXNE | USART_SR_ORE)) != 0U)
+    {
+        uint8_t b = (uint8_t)(BT_USART->DR & 0xFFU);
+        if ((sr & (USART_SR_ORE | USART_SR_FE | USART_SR_NE)) == 0U)
+        {
+            BT_Rx_Byte(b);
+        }
+    }
+
+    /* TX: bom tung byte tu ring buffer, het thi tat ngat TXE */
+    if (((sr & USART_SR_TXE) != 0U) && ((BT_USART->CR1 & USART_CR1_TXEIE) != 0U))
+    {
+        uint16_t tail = bt_tx_tail;
+
+        if (tail != bt_tx_head)
+        {
+            BT_USART->DR = bt_tx_buf[tail];
+            bt_tx_tail   = (uint16_t)((tail + 1U) & BT_TX_MASK);
+        }
+        else
+        {
+            /* Kiem tra lai trong vung gang: tranh mat ban tin vua duoc ISR khac xep hang giua chung */
+            uint32_t primask = __get_PRIMASK();
+            __disable_irq();
+            if (bt_tx_tail == bt_tx_head)
+            {
+                BT_USART->CR1 &= ~USART_CR1_TXEIE;
+            }
+            __set_PRIMASK(primask);
+        }
+    }
+}

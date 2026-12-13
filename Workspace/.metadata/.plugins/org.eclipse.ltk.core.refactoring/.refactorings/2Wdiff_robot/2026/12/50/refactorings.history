@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<session version="1.0">&#x0A;<refactoring comment="Rename resource &apos;2Wdiff_robot/Core/Inc/robotConfi.h&apos; to &apos;robotConfig.h&apos;" description="Rename resource &apos;robotConfi.h&apos;" flags="7" id="org.eclipse.ltk.core.refactoring.rename.resource" input="Core/Inc/robotConfi.h" name="robotConfig.h" stamp="1797058062796" updateReferences="true"/>&#x0A;<refactoring comment="Rename resource &apos;2Wdiff_robot/Core/Inc/robotConfig.h&apos; to &apos;robotData.h&apos;" description="Rename resource &apos;robotConfig.h&apos;" flags="7" id="org.eclipse.ltk.core.refactoring.rename.resource" input="Core/Inc/robotConfig.h" name="robotData.h" stamp="1797058090816" updateReferences="true"/>
+</session>

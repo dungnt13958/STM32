@@ -1,0 +1,38 @@
+#ifndef INC_BT_HC05_H_
+#define INC_BT_HC05_H_
+
+#include "stm32f4xx.h"
+#include <stdint.h>
+
+/* ================= CAU HINH PHAN CUNG USART1 (PA9 / PA10) ================= */
+#define BT_USART                    USART1
+#define BT_USART_ON_APB2            1U
+#define BT_USART_CLK_EN()           do { RCC->APB2ENR |= RCC_APB2ENR_USART1EN; } while (0)
+#define BT_USART_IRQn               USART1_IRQn
+#define BT_USART_IRQHandler         USART1_IRQHandler
+#define BT_IRQ_PRIORITY             2U
+
+#define BT_GPIO                     GPIOA
+#define BT_GPIO_CLK_EN()            do { RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN; } while (0)
+#define BT_TX_PIN                   9U      /* PA9  -> USART1_TX */
+#define BT_RX_PIN                   10U     /* PA10 -> USART1_RX */
+#define BT_GPIO_AF                  7U      /* AF7 cho USART1 */
+
+/* ================= CAU HINH STREAM ENCODER & GOC ================= */
+#define BT_BAUDRATE_DEFAULT         9600U   /* Doi thanh 115200U neu HC-05 dat 115200 */
+#define BT_STREAM_PERIOD_MS         50U     /* Chu ky gui t_ms,enc_l,enc_r,angle_deg (50ms = 20Hz) */
+#define BT_STREAM_DEFAULT_ON        0U      /* 0: Tat stream luc dau (gui '1' de bat, '0' de tat) */
+
+/* ================= NGUYEN MAU HAM API ================= */
+void    BT_Init(uint32_t baud);
+void    BT_Tick_5ms(uint32_t t_ms, int32_t enc_l, int32_t enc_r, float theta_rad);
+void    BT_Stream_Enable(uint8_t on);
+char    BT_Get_Command(void);
+uint8_t BT_Send_String(const char *s);
+
+/* Ham gui cap nhat o me cung & cam bien IR (khong dung printf) */
+uint8_t BT_Send_Maze_Step(uint8_t x, uint8_t y, uint8_t dir, uint8_t walls,
+                          int32_t norm_l_x10, int32_t norm_r_x10);
+uint8_t BT_Send_Maze_Cell(uint8_t x, uint8_t y, uint8_t walls);
+
+#endif /* INC_BT_HC05_H_ */

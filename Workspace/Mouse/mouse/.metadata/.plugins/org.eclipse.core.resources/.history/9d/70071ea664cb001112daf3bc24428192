@@ -1,0 +1,191 @@
+/**
+ * @file    main.c
+ * @brief   Chương trình kiểm tra chuyển động (Đi thẳng & Rẽ) cho STM32F411 Micromouse:
+ *          - Nhấn ngắn PA0: Chọn chế độ test (LED 1 -> LED 2 -> LED 3 -> LED 4 -> All LEDs).
+ *          - Nhấn giữ PA0: Bắt đầu thực thi bài test đã chọn.
+ */
+
+#include "stm32f4xx.h"
+#include "system_ui.h"
+#include "motor.h"
+#include "encoder.h"
+#include "mpu6500.h"
+#include "adc.h"
+#include "ir_sensor.h"
+#include "motion.h"
+#include <math.h>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846f
+#endif
+
+/* ================= BIẾN THEO DÕI TRÊN LIVE EXPRESSIONS ================= */
+volatile uint8_t  dbg_selected_mode      = 1U;     // Chế độ test đang chọn (1 -> 5)
+volatile float    dbg_heading_before_deg = 0.0f;   // Góc trước khi rẽ (độ)
+volatile float    dbg_heading_after_deg  = 0.0f;   // Góc sau khi rẽ (độ)
+volatile float    dbg_delta_turn_deg     = 0.0f;   // Góc quay thực tế đo được (độ)
+volatile float    dbg_cell_traveled_mm   = 0.0f;   // Quãng đường đi thẳng đo được (mm)
+
+/**
+ * @brief Hiển thị chế độ test hiện tại lên 4 đèn LED
+ */
+static void UI_Display_Test_Mode(uint8_t mode)
+{
+    UI_All_LEDs_Off();
+    switch (mode)
+    {
+        case 1: /* LED1 (PB2) - Test Đi thẳng 1 ô (180mm) */
+            GPIOB->BSRR = (1U << 2U);
+            break;
+        case 2: /* LED2 (PB1) - Test Rẽ Trái 90 độ */
+            GPIOB->BSRR = (1U << 1U);
+            break;
+        case 3: /* LED3 (PB0) - Test Rẽ Phải 90 độ */
+            GPIOB->BSRR = (1U << 0U);
+            break;
+        case 4: /* LED4 (PA7) - Test Quay đầu 180 độ */
+            GPIOA->BSRR = (1U << 7U);
+            break;
+        case 5: /* Cả 4 LED - Test Hình Vuông khép kín (Box Test) */
+            UI_All_LEDs_On();
+            break;
+        default:
+            break;
+    }
+}
+
+/**
+ * @brief Đếm ngược 1.5 giây chớp tắt đèn trước khi xe chuyển động
+ */
+static void UI_Countdown_Start(void)
+{
+    for (uint8_t i = 0; i < 3; i++)
+    {
+        UI_All_LEDs_On();
+        Motion_Delay_MS(150U);
+        UI_All_LEDs_Off();
+        Motion_Delay_MS(150U);
+    }
+    Motion_Delay_MS(400U);
+}
+
+/**
+ * @brief Báo hiệu hoàn thành bài test (Chớp tắt 4 LED)
+ */
+static void UI_Signal_Finished(void)
+{
+    Motor_Short_Brake();
+    for (uint8_t i = 0; i < 4; i++)
+    {
+        UI_All_LEDs_On();
+        Motion_Delay_MS(120U);
+        UI_All_LEDs_Off();
+        Motion_Delay_MS(120U);
+    }
+}
+
+/**
+ * @brief Thực thi bài test tương ứng
+ */
+static void Main_Execute_Test(uint8_t mode)
+{
+    UI_Countdown_Start();
+
+    /* Lưu góc ban đầu trước khi chạy */
+    dbg_heading_before_deg = robot_pose.theta * (180.0f / (float)M_PI);
+
+    switch (mode)
+    {
+        case 1:
+            /* CHẾ ĐỘ 1: Đi thẳng 1 ô (180mm) */
+            Move_Forward_One_Cell();
+            dbg_cell_traveled_mm = debug_traveled_mm;
+            break;
+
+        case 2:
+            /* CHẾ ĐỘ 2: Rẽ Trái 90 độ */
+            Turn_Left_90();
+            break;
+
+        case 3:
+            /* CHẾ ĐỘ 3: Rẽ Phải 90 độ */
+            Turn_Right_90();
+            break;
+
+        case 4:
+            /* CHẾ ĐỘ 4: Quay đầu 180 độ */
+            Turn_Around_180();
+            break;
+
+        case 5:
+            /* CHẾ ĐỘ 5: Chạy hình vuông 4 ô (Tiến 1 ô -> Rẽ Trái 90 độ, lặp lại 4 lần) */
+            for (uint8_t step = 0; step < 4; step++)
+            {
+                Move_Forward_One_Cell();
+                Motion_Delay_MS(150U);
+                Turn_Left_90();
+                Motion_Delay_MS(150U);
+            }
+            break;
+
+        default:
+            break;
+    }
+
+    /* Lưu góc sau khi hoàn thành và tính sai số */
+    dbg_heading_after_deg = robot_pose.theta * (180.0f / (float)M_PI);
+    dbg_delta_turn_deg    = fabsf(dbg_heading_after_deg - dbg_heading_before_deg);
+
+    UI_Signal_Finished();
+}
+
+int main(void)
+{
+    /* 1. Khởi tạo ngoại vi */
+    UI_Init();
+    Motor_Init();
+    Encoder_Init();
+    MPU_Init();
+    IR_Init();
+    Motion_Init();
+
+    /* 2. Cân bằng tĩnh Gyro lúc bắt đầu (Yêu cầu giữ yên xe) */
+    UI_All_LEDs_On();
+    Motion_Delay_MS(300U);
+    MPU_Calibrate_Zero();
+    UI_All_LEDs_Off();
+    Motion_Delay_MS(300U);
+
+    /* 3. Bật IR và khởi động menu ở Chế độ 1 */
+    IR_Enable();
+    dbg_selected_mode = 1U;
+    UI_Display_Test_Mode(dbg_selected_mode);
+
+    while (1)
+    {
+        ButtonEvent_t btn = UI_Read_Button();
+
+        if (btn == BTN_EVENT_SHORT_CLICK)
+        {
+            /* Nhấn ngắn: Đổi sang chế độ test tiếp theo (1 -> 2 -> 3 -> 4 -> 5 -> 1) */
+            dbg_selected_mode++;
+            if (dbg_selected_mode > 5U)
+            {
+                dbg_selected_mode = 1U;
+            }
+            UI_Display_Test_Mode(dbg_selected_mode);
+            Motion_Delay_MS(150U);
+        }
+        else if (btn == BTN_EVENT_LONG_PRESS)
+        {
+            /* Nhấn giữ: Chạy bài test đang được chọn */
+            Main_Execute_Test(dbg_selected_mode);
+
+            /* Quay lại hiển thị chế độ test hiện tại */
+            UI_Display_Test_Mode(dbg_selected_mode);
+            Motion_Delay_MS(300U);
+        }
+
+        Motion_Delay_MS(10U);
+    }
+}

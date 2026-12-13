@@ -1,0 +1,25 @@
+/*
+ * pwm.h
+ *
+ *  Created on: Dec 2, 2026
+ *      Author: nguye
+ */
+
+
+#ifndef INC_PWM_H_
+#define INC_PWM_H_
+#include "stm32f4xx_hal.h"
+#include "main.h"
+#include "stm_pin.h"
+/*
+ * PWM pins to TB6612 Driver for motors:
+ * PB6: TIM4_CH1 for leftMotor
+ * PB7: TM4_CH1 for rightMotor
+ *
+ * */
+#define CH1 CCR1
+#define CH2 CCR2
+void motors_init(void);
+void pwmSet(uint32_t CH, uint32_t pwm);
+
+#endif /* INC_PWM_H_ */

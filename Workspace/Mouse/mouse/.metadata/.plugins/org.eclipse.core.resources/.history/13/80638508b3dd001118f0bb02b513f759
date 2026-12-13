@@ -1,0 +1,813 @@
+/**
+ * @file    motion.c
+ * @brief   Bo dieu khien chuyen dong da khu dao dong (chong lac) va chuan hoa
+ *          quang duong 180mm (2772 xung/vong, D = 32mm, L = 74mm, Encoder trai * -1).
+ *
+ *          QUANG DUONG TINH HOAN TOAN BANG XUNG ENCODER:
+ *            - Muc tieu di (180mm hay bat ky) duoc doi 1 lan sang XUNG khi bat dau di.
+ *            - ISR 5ms dem so xung 2 banh da chay (debug_traveled_pulses) va so sanh
+ *              truc tiep voi so xung muc tieu.
+ *            - Di thang dung khi: SAT TUONG (xung ngung tang, UU TIEN CAO NHAT) HOAC du xung.
+ *
+ *          Sau moi lan re, neu co tuong phia sau thi robot lui NHE vao tuong de
+ *          tu chinh huong (va dong bo lai goc gyro). Buoc tien ke tiep se di them mot
+ *          doan BU 3cm (tu cham tuong ve tam o) roi moi di 180mm nhu binh thuong.
+ */
+
+#include "motion.h"
+#include "motor.h"
+#include "mpu6500.h"
+#include "encoder.h"
+#include "ir_sensor.h"
+
+/* ================= DOI QUANG DUONG (mm) <-> XUNG ENCODER =================
+ * MOTION_PULSES_PER_MM (motion.h) chi la gia tri DANH NGHIA. Gia tri THUC TE lay tu
+ * CELL_PULSES (da do 1 o = CELL_SIZE_MM) => PULSES_PER_MM_CAL.
+ * MOI phep doi mm <-> xung trong file nay deu dung PULSES_PER_MM_CAL de cung he quy chieu. */
+#ifndef CELL_PULSES
+#define CELL_PULSES                ((int32_t)(((float)(CELL_SIZE_MM) * (float)(MOTION_PULSES_PER_MM)) + 0.5f)) // 180mm ~ 4963 xung
+#endif
+
+#define PULSES_PER_MM_CAL          ((float)(CELL_PULSES) / (float)(CELL_SIZE_MM))
+#define MM_TO_PULSES(mm)           ((int32_t)(((float)(mm) * PULSES_PER_MM_CAL) + 0.5f))
+#define PULSES_TO_MM(p)            ((float)(p) / PULSES_PER_MM_CAL)
+#define MMS_TO_PULSES_PER_TICK(v)  ((float)(v) * PULSES_PER_MM_CAL * 0.005f)   /* mm/s -> xung/tick 5ms */
+
+#ifndef DECEL_DIST_PULSES
+#define DECEL_DIST_PULSES          MM_TO_PULSES(DECEL_DIST_MM)       // doan giam toc cuoi
+#endif
+#ifndef STOP_BRAKE_LEAD_PULSES
+#define STOP_BRAKE_LEAD_PULSES     MM_TO_PULSES(STOP_BRAKE_LEAD_MM)  // phanh som truoc dich
+#endif
+
+/* ================= HANG SO / MACRO TIEN ICH ================= */
+#define HALF_PI_RAD     1.5707963f
+#define PI_RAD          3.14159265f
+
+#define V_BASE_F          ((float)(V_BASE_INIT))
+#define V_MIN_F           ((float)(V_MIN_LIMIT))
+#define TRACK_L_F         ((float)(WHEEL_TRACK_L))                 /* L = 74mm */
+
+#define MOTION_IR_BAND_HIGH    ((IR_TARGET_NORM) + (IR_TARGET_TOLERANCE))
+#define MOTION_IR_BAND_LOW     ((IR_TARGET_NORM) - (IR_TARGET_TOLERANCE))
+
+#define MOTION_CLAMP(x, lo, hi)  (((x) > (hi)) ? (hi) : (((x) < (lo)) ? (lo) : (x)))   /* x, lo, hi: bien/hang, khong co tac dung phu */
+#define MOTION_ABS32(x)          (((x) < 0) ? -(x) : (x))
+
+/* ================= DUNG KHI CHAM TUONG LUC DI THANG (de re) =================
+ * Dang tien ma xung 2 banh gan nhu ngung tang (< STALL) lien tuc FWD_WALL_STALL_TICKS tick
+ * (sau khi da tung chay > MOVING) => xe bi tuong chan => dung ngay, dat forward_hit_wall = 1.
+ * Day la dieu kien UU TIEN CAO NHAT cua che do tien thang. */
+#ifndef FWD_WALL_STOP_ENABLE
+#define FWD_WALL_STOP_ENABLE      1        // 0 = tat, chi dung theo xung
+#endif
+#ifndef FWD_WALL_MOVING_PULSES_TICK
+#define FWD_WALL_MOVING_PULSES_TICK  MMS_TO_PULSES_PER_TICK(60.0f)   // ~60mm/s: da chay thuc su
+#endif
+#ifndef FWD_WALL_STALL_PULSES_TICK
+#define FWD_WALL_STALL_PULSES_TICK   MMS_TO_PULSES_PER_TICK(20.0f)   // ~20mm/s: coi nhu bi chan
+#endif
+#ifndef FWD_WALL_STALL_TICKS
+#define FWD_WALL_STALL_TICKS      8U       // 8 x 5ms = 40ms lien tuc moi tinh la cham
+#endif
+
+/* ================= TU CHINH HUONG BANG TUONG PHIA SAU =================
+ * Moi nguong quang duong / toc do deu tinh bang XUNG ENCODER.
+ * LUU Y: neu motion.h da define san macro nao thi gia tri o day bi bo qua. */
+#ifndef BACK_ALIGN_PWM
+#define BACK_ALIGN_PWM            800.0f   // luc lui NHE (PWM, toi da 1599). Tang neu khong du suc nhich xe
+#endif
+#ifndef BACK_ALIGN_MOVING_PULSES_TICK
+#define BACK_ALIGN_MOVING_PULSES_TICK  MMS_TO_PULSES_PER_TICK(60.0f)  // ~60mm/s: lui dat toc do nay roi moi xet "da cham tuong"
+#endif
+#ifndef BACK_ALIGN_STALL_PULSES_TICK
+#define BACK_ALIGN_STALL_PULSES_TICK   MMS_TO_PULSES_PER_TICK(20.0f)  // ~20mm/s: xung/tick < nguong nay = bi tuong chan
+#endif
+#ifndef BACK_ALIGN_STALL_TICKS
+#define BACK_ALIGN_STALL_TICKS    8U       // 8 x 5ms = 40ms lien tuc moi tinh la cham
+#endif
+#ifndef BACK_ALIGN_HOLD_TICKS
+#define BACK_ALIGN_HOLD_TICKS     30U      // 30 x 5ms = 150ms ep sat tuong de xe tu thang hang
+#endif
+#ifndef BACK_ALIGN_MAX_PULSES
+#define BACK_ALIGN_MAX_PULSES     MM_TO_PULSES(20.0f)   // an toan: lui toi da 20mm (xung) ma chua cham thi bo
+#endif
+#ifndef BACK_ALIGN_TIMEOUT_TICKS
+#define BACK_ALIGN_TIMEOUT_TICKS  400U     // 400 x 5ms = 2000ms
+#endif
+#ifndef BACK_ALIGN_EXTRA_FWD_MM
+#define BACK_ALIGN_EXTRA_FWD_MM   30.0f    // BU TIEN 3cm: tu mat tuong sau ve tam o (chi ap dung khi da cham tuong that)
+#endif
+#ifndef BACK_ALIGN_EXTRA_FWD_PULSES
+/* Doi 3cm -> xung THEO CELL_PULSES (da do thuc te) de luon cung he quy chieu voi 1 o. */
+#define BACK_ALIGN_EXTRA_FWD_PULSES  ((int32_t)(((float)CELL_PULSES * (float)BACK_ALIGN_EXTRA_FWD_MM / (float)CELL_SIZE_MM) + 0.5f))
+#endif
+#ifndef BACK_ALIGN_IR_SAMPLES
+#define BACK_ALIGN_IR_SAMPLES     3U       // so lan doc IR truoc khi re de biet co tuong ben canh khong
+#endif
+
+#ifndef MOTION_PWM_MAX_ABS
+#define MOTION_PWM_MAX_ABS        1599.0f
+#endif
+#ifndef MOTION_SPEED_SCALE_MAX
+#define MOTION_SPEED_SCALE_MAX    4.0f
+#endif
+#ifndef MOTION_TURN_SPEED_DEFAULT
+#define MOTION_TURN_SPEED_DEFAULT 420.0f
+#endif
+
+/* Chon ben can kiem tra tuong truoc khi re (Turn_Execute) */
+#define WALL_CHECK_NONE           0U
+#define WALL_CHECK_LEFT           1U
+#define WALL_CHECK_RIGHT          2U
+
+/* ================= BIEN TRANG THAI TOAN CUC ================= */
+volatile RobotPose_t robot_pose         = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+volatile float       target_heading_rad = 0.0f;
+volatile uint8_t     forward_done       = 0U;
+volatile uint8_t     forward_hit_wall   = 0U;    // 1 = lan tien vua roi dung do CHAM TUONG (chua du xung)
+volatile uint8_t     turn_done          = 0U;
+volatile uint32_t    sys_tick_ms        = 0U;
+
+/* debug_enc_l/r: dem encoder (da nhan dau) o tick truoc -> dung luon de tinh delta moi tick */
+volatile int32_t     debug_enc_l        = 0;
+volatile int32_t     debug_enc_r        = 0;
+/* debug_traveled_pulses: xung da di trong lan tien hien tai -> dung luon lam bien dieu khien */
+volatile int32_t     debug_traveled_pulses = 0;
+volatile float       debug_traveled_mm  = 0.0f;     // chi de xem (= xung / PULSES_PER_MM_CAL)
+
+volatile int32_t     debug_back_align_pulses  = 0;     // xung da lui o lan can chinh gan nhat
+volatile float       debug_back_align_mm      = 0.0f;  // quang duong tuong ung (chi de xem)
+volatile uint8_t     debug_back_align_contact = 0U;    // 1 = da cham tuong that, 0 = het gioi han ma chua cham
+
+float v_linear = V_BASE_INIT;
+float v_max    = V_MAX_LIMIT;
+float a_accel  = ACCEL_DEFAULT;
+
+/* ================= BIEN NOI BO ================= */
+static volatile uint8_t      motion_ready = 0U;
+static volatile MotionMode_t current_mode = MOTION_STOP;
+
+static const float dt_step                = 0.005f; // 200Hz (5ms)
+static int32_t     target_distance_pulses = 0;      // muc tieu cua lan tien hien tai (XUNG)
+static int32_t     trip_l                 = 0;      // tong xung co dau banh trai tu luc bat dau lan di (cong don delta chong tran)
+static int32_t     trip_r                 = 0;      // tong xung co dau banh phai
+static float       enc_step_pulses        = 0.0f;   // xung 2 banh chay trong 1 tick 5ms (khong dau)
+
+static float       err_w_integral  = 0.0f;
+static uint8_t     ir_over20_latch = 0U;
+static float       actual_pwm_l    = 0.0f;
+static float       actual_pwm_r    = 0.0f;
+
+/* Bo dem "da chay roi bi chan" DUNG CHUNG cho di thang va lui can chinh (2 che do khong chay dong thoi,
+ * moi lan bat dau deu duoc xoa ve 0) */
+static uint8_t     stall_moving = 0U;
+static uint16_t    stall_cnt    = 0U;
+
+/* Lui can chinh */
+static volatile uint8_t back_align_active = 0U;
+static volatile int32_t pending_extra_forward_pulses = 0;   // xung can tien THEM o lan Move_Forward ke tiep (cong vao target roi xoa)
+static uint16_t back_align_ticks   = 0U;
+static uint16_t back_align_hold_cnt = 0U;
+static uint8_t  back_align_contact = 0U;
+static float    back_align_pulses  = 0.0f;                  // tong xung da lui trong lan can chinh nay
+
+/* ================= HO SO TOC DO (doi duoc luc chay) =================
+ * Mac dinh = gia tri trong motion.h. main.c goi Motion_Set_Speed_Profile() de day toc do khi giai me cung,
+ * va Motion_Reset_Speed_Profile() de tra ve mac dinh. Don vi toc do la PWM (toi da MOTION_PWM_MAX_ABS).
+ * Khi nang toc do cruise len ti le r = v_target / V_TARGET_DEFAULT thi gia toc, toc do doi PWM va
+ * quang duong giam toc DECEL_DIST deu duoc nhan r. (STOP_BRAKE_LEAD KHONG nhan r.) */
+static float   v_target_cmd;            // dat trong Motion_Reset_Speed_Profile()
+static float   pwm_slew_rate;
+static int32_t decel_dist_pulses_cur;
+static float   turn_speed_pwm;
+
+void Motion_Reset_Speed_Profile(void)
+{
+    v_target_cmd          = (float)V_TARGET_DEFAULT;
+    v_max                 = (float)V_MAX_LIMIT;
+    a_accel               = (float)ACCEL_DEFAULT;
+    pwm_slew_rate         = (float)PWM_MAX_SLEW_RATE;
+    decel_dist_pulses_cur = DECEL_DIST_PULSES;
+    turn_speed_pwm        = MOTION_TURN_SPEED_DEFAULT;
+}
+
+void Motion_Set_Speed_Profile(float v_target, float v_max_limit, float turn_speed)
+{
+    if (v_max_limit > MOTION_PWM_MAX_ABS) v_max_limit = MOTION_PWM_MAX_ABS;
+    if (v_target    > v_max_limit)        v_target    = v_max_limit;
+    if (v_target    < V_BASE_F)             v_target    = V_BASE_F;
+
+    float r = v_target / (float)V_TARGET_DEFAULT;
+    r = MOTION_CLAMP(r, 1.0f, MOTION_SPEED_SCALE_MAX);
+
+    if (turn_speed > v_max_limit)       turn_speed = v_max_limit;
+    if (turn_speed < (V_MIN_F + 10.0f))   turn_speed = V_MIN_F + 10.0f;
+
+    v_target_cmd          = v_target;
+    v_max                 = v_max_limit;
+    a_accel               = (float)ACCEL_DEFAULT * r;
+    pwm_slew_rate         = (float)PWM_MAX_SLEW_RATE * r;
+    decel_dist_pulses_cur = (int32_t)(((float)DECEL_DIST_PULSES * r) + 0.5f);
+    turn_speed_pwm        = turn_speed;
+}
+
+/* ================= HAM TIEN ICH ================= */
+
+/* Phanh + xoa PWM thuc te (dung o moi cho dung xe) */
+static void Brake_Stop(void)
+{
+    Motor_Short_Brake();
+    actual_pwm_l = 0.0f;
+    actual_pwm_r = 0.0f;
+}
+
+/* Bo gioi han do doc PWM (Slew-Rate Limiter) giup dong co tang/giam muot, khong giat lac */
+static void Motor_Set_Speeds_Smooth(float target_l, float target_r)
+{
+    actual_pwm_l += MOTION_CLAMP(target_l - actual_pwm_l, -pwm_slew_rate, pwm_slew_rate);
+    actual_pwm_r += MOTION_CLAMP(target_r - actual_pwm_r, -pwm_slew_rate, pwm_slew_rate);
+
+    Motor_Set_Speeds((int16_t)actual_pwm_l, (int16_t)actual_pwm_r);
+}
+
+/* Chi cho phep 4 huong chuan: 0, +90, -90, 180 do */
+static float Snap_Heading_To_90_Deg(float heading)
+{
+    heading = MPU_Wrap_To_Pi(heading);
+
+    if (heading >= -HALF_PI_RAD * 0.5f && heading <  HALF_PI_RAD * 0.5f) return 0.0f;
+    if (heading >=  HALF_PI_RAD * 0.5f && heading <  HALF_PI_RAD * 1.5f) return HALF_PI_RAD;
+    if (heading >= -HALF_PI_RAD * 1.5f && heading < -HALF_PI_RAD * 0.5f) return -HALF_PI_RAD;
+    return PI_RAD;
+}
+
+/* Sai lech cua norm so voi dai 15 +- 2 (0 neu nam trong dai) */
+static float Band_Err(float norm_val)
+{
+    if (norm_val > MOTION_IR_BAND_HIGH) return norm_val - MOTION_IR_BAND_HIGH;
+    if (norm_val < MOTION_IR_BAND_LOW)  return norm_val - MOTION_IR_BAND_LOW;
+    return 0.0f;
+}
+
+/* Chuan hoa giu ti le: neu *a vuot [V_MIN_F, v_max] thi keo *b theo cung ti le */
+static void Scale_Pair(float *a, float *b)
+{
+    if (fabsf(*a) > 0.001f)
+    {
+        if (*a > v_max)
+        {
+            *b = (*b / *a) * v_max;
+            *a = v_max;
+        }
+        else if ((*a < V_MIN_F) && (*a > 0.0f))
+        {
+            *b = (*b / *a) * V_MIN_F;
+            *a = V_MIN_F;
+        }
+    }
+}
+
+/* Phat hien bi tuong chan: da tung chay > moving_th, sau do xung/tick < stall_th lien tuc stall_ticks tick.
+ * Tra ve 1 neu bi chan. Chi PHAT HIEN; viec phanh / dat co do noi goi quyet dinh. */
+static uint8_t Stall_Detect(float moving_th, float stall_th, uint16_t stall_ticks)
+{
+    if (enc_step_pulses > moving_th)
+    {
+        stall_moving = 1U;
+    }
+
+    if ((stall_moving != 0U) && (enc_step_pulses < stall_th))
+    {
+        if (++stall_cnt >= stall_ticks)
+        {
+            return 1U;
+        }
+    }
+    else
+    {
+        stall_cnt = 0U;
+    }
+    return 0U;
+}
+
+/* ============================================================================
+ * DIEU KHIEN DI THANG (goi trong ISR 5ms, thay cho V_Linear + Motion_FD_IMU +
+ * Motion_FD_IR + V_FORWARD + norm cu)
+ *   1. v_linear : tang toc a*dt tu V_BASE_F len v_target; giam toc tuyen tinh ve V_BASE_F
+ *                 khi xung con lai <= decel_dist_pulses_cur
+ *   2. IMU      : delta_w = Kp*err + Ki*int - Kd*gz ; vr = v + delta_w*L/2 ; vl = v - delta_w*L/2
+ *   3. IR       : giu norm_l / norm_r trong dai 15 +- 2 (khong co tuong ben nao thi chi dung ben con lai)
+ *                 steer chi duoc cong vao khi norm > IR_TRIGGER_HIGH_NORM (latch den khi ve <= 17)
+ *                 vr = vr - k*steer ; vl = vl + k*steer   (k = K_IR_WEIGHT_ACTIVE hoac 0)
+ *   4. norm     : chuan hoa giu ti le roi dua qua slew-rate limiter
+ * ============================================================================ */
+static void Forward_Control(void)
+{
+    IR_Update();
+
+    const float v_target = v_target_cmd;
+    float vr, vl;
+    float steer = 0.0f;
+
+    /* 1. Van toc tuyen tinh */
+    int32_t remain_pulses = target_distance_pulses - debug_traveled_pulses;
+    if (remain_pulses < 0)
+    {
+        remain_pulses = 0;
+    }
+
+    if ((remain_pulses <= decel_dist_pulses_cur) && (target_distance_pulses > 0))
+    {
+        float decel_limit = V_BASE_F + (v_target - V_BASE_F) *
+                            ((float)remain_pulses / (float)decel_dist_pulses_cur);
+
+        v_linear = v_linear - (a_accel * dt_step);
+        if (v_linear > decel_limit) v_linear = decel_limit;
+        if (v_linear < V_BASE_F)      v_linear = V_BASE_F;
+    }
+    else if (v_linear < v_target)
+    {
+        if (v_linear < V_BASE_F) v_linear = V_BASE_F;
+        v_linear = v_linear + (a_accel * dt_step);
+        if (v_linear > v_target) v_linear = v_target;
+    }
+    else
+    {
+        v_linear = v_target;
+    }
+
+    /* 2. Bu goc IMU (Kd dung truc tiep van toc goc gyro de chong rung) */
+    float err_w = MPU_Wrap_To_Pi(target_heading_rad - robot_pose.theta);
+
+    err_w_integral += err_w * dt_step;
+    err_w_integral  = MOTION_CLAMP(err_w_integral, -0.4f, 0.4f);
+
+    float delta_w = (IMU_KP * err_w) + (IMU_KI * err_w_integral) - (IMU_KD * robot_pose.w_angular);
+
+    vr = v_linear + (delta_w * TRACK_L_F) * 0.5f;
+    vl = v_linear - (delta_w * TRACK_L_F) * 0.5f;
+
+    /* 3. Giu khoang cach tuong bang IR */
+    if (sensor.Active)
+    {
+        float norm_l = sensor.norm_l;
+        float norm_r = sensor.norm_r;
+
+        /* Ben nao khong co tuong (norm < IR_NO_WALL_THRESHOLD) thi sai so = 0 => chi giu ben con lai */
+        float err_l = (norm_l >= IR_NO_WALL_THRESHOLD) ? Band_Err(norm_l) : 0.0f;
+        float err_r = (norm_r >= IR_NO_WALL_THRESHOLD) ? Band_Err(norm_r) : 0.0f;
+
+        steer = IR_KP_STEER * (err_l - err_r);
+        steer = MOTION_CLAMP(steer, -140.0f, 140.0f);            // gioi han luong danh lai de xe chech muot
+
+        if ((norm_l > IR_TRIGGER_HIGH_NORM) || (norm_r > IR_TRIGGER_HIGH_NORM))
+        {
+            ir_over20_latch = 1U;
+        }
+        else if ((norm_l <= MOTION_IR_BAND_HIGH) && (norm_r <= MOTION_IR_BAND_HIGH))
+        {
+            ir_over20_latch = 0U;
+        }
+    }
+    else
+    {
+        ir_over20_latch = 0U;
+    }
+
+    if (ir_over20_latch != 0U)
+    {
+        vr -= K_IR_WEIGHT_ACTIVE * steer;
+        vl += K_IR_WEIGHT_ACTIVE * steer;
+    }
+
+    /* 4. Chuan hoa giu ti le roi xuat ra motor */
+    Scale_Pair(&vr, &vl);
+    Scale_Pair(&vl, &vr);
+
+    Motor_Set_Speeds_Smooth(vl, vr);
+}
+
+/* ============================================================================
+ * KHOI TAO & RESET
+ * ============================================================================ */
+
+/* Xoa toan bo trang thai cua mot lan chay (encoder, quang duong, bo loc, co).
+ * Dung chung cho Odometry_Reset va moi lan Move_Forward_Pulses. */
+static void Run_State_Reset(void)
+{
+    Encoder_Reset();
+    debug_enc_l           = 0;
+    debug_enc_r           = 0;
+    trip_l                = 0;
+    trip_r                = 0;
+    debug_traveled_pulses = 0;
+    debug_traveled_mm     = 0.0f;
+    enc_step_pulses       = 0.0f;
+    actual_pwm_l          = 0.0f;
+    actual_pwm_r          = 0.0f;
+
+    v_linear         = V_BASE_F;
+    err_w_integral   = 0.0f;
+    ir_over20_latch  = 0U;
+    stall_moving     = 0U;
+    stall_cnt        = 0U;
+    forward_hit_wall = 0U;
+}
+
+void Odometry_Reset(void)
+{
+    robot_pose.x         = 0.0f;
+    robot_pose.y         = 0.0f;
+    robot_pose.theta     = 0.0f;
+    robot_pose.v_linear  = 0.0f;
+    robot_pose.w_angular = 0.0f;
+
+    back_align_active            = 0U;
+    pending_extra_forward_pulses = 0;
+
+    Run_State_Reset();
+}
+
+void Motion_Delay_MS(uint32_t ms)
+{
+    uint32_t start = sys_tick_ms;
+    while ((sys_tick_ms - start) < ms)
+    {
+        __NOP();
+    }
+}
+
+void Motion_Init(void)
+{
+    Encoder_Init();
+
+    SysTick->LOAD = (SystemCoreClock / 200U) - 1U;
+    SysTick->VAL  = 0U;
+    SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk |
+                    SysTick_CTRL_TICKINT_Msk   |
+                    SysTick_CTRL_ENABLE_Msk;
+
+    Motion_Reset_Speed_Profile();
+    Odometry_Reset();
+    target_heading_rad = 0.0f;
+    current_mode       = MOTION_STOP;
+    motion_ready       = 1U;
+}
+
+/* ----------------------------------------------------------------------------
+ * LUI VAO TUONG DE TU CHINH HUONG (chay trong ISR 5ms, goi tu Motion_SysTick_Handler_5ms)
+ *   Pha 1: lui voi luc nhe cho den khi bi tuong chan (xung/tick tut xuong gan 0)
+ *   Pha 2: giu ep them ~150ms de 2 banh/mat sau ap sat tuong -> xe tu thang hang
+ *   Ket thuc: phanh, dong bo goc gyro = huong dich, dat so xung tien them cho buoc ke tiep
+ * -------------------------------------------------------------------------- */
+static void Back_Align_Step(void)
+{
+    uint8_t finish;
+
+    back_align_ticks++;
+
+    /* Cong don xung 2 banh (tri tuyet doi, khong phu thuoc dau encoder; luc lui xe chi chay 1 chieu) */
+    back_align_pulses += enc_step_pulses;
+
+    /* Luon day deu 2 banh voi luc nhe (ke ca luc giu ep) */
+    Motor_Set_Speeds_Smooth(-BACK_ALIGN_PWM, -BACK_ALIGN_PWM);
+
+    if (back_align_contact == 0U)
+    {
+        back_align_contact = Stall_Detect(BACK_ALIGN_MOVING_PULSES_TICK,
+                                          BACK_ALIGN_STALL_PULSES_TICK,
+                                          BACK_ALIGN_STALL_TICKS);
+
+        /* Chua cham tuong ma het gioi han quang duong / thoi gian -> bo (an toan: khong lui mai) */
+        finish = (back_align_contact == 0U) &&
+                 ((back_align_pulses >= (float)BACK_ALIGN_MAX_PULSES) ||
+                  (back_align_ticks  >= BACK_ALIGN_TIMEOUT_TICKS));
+    }
+    else
+    {
+        back_align_hold_cnt++;
+        finish = (back_align_hold_cnt >= BACK_ALIGN_HOLD_TICKS);
+    }
+
+    if (!finish)
+    {
+        return;
+    }
+
+    /* ---- Ket thuc lan can chinh ---- */
+    Brake_Stop();
+
+    int32_t back_pulses_i = (int32_t)(back_align_pulses + 0.5f);
+
+    if (back_align_contact != 0U)
+    {
+        /* Da cham tuong that: tuong la moc tuyet doi -> tien BU DUNG 3cm de ve tam o,
+         * khong phu thuoc quang duong da lui. Dong thoi xoa sai so goc/gyro tich luy
+         * vi xe dang vuong goc voi tuong. */
+        pending_extra_forward_pulses = BACK_ALIGN_EXTRA_FWD_PULSES;
+        robot_pose.theta             = target_heading_rad;
+    }
+    else
+    {
+        /* Khong cham duoc tuong (nhan nham / khong du luc): chi tien bu dung so xung da lui
+         * de tro ve vi tri cu, khong chinh goc */
+        pending_extra_forward_pulses = back_pulses_i;
+    }
+
+    debug_back_align_pulses  = back_pulses_i;
+    debug_back_align_mm      = PULSES_TO_MM(back_pulses_i);
+    debug_back_align_contact = back_align_contact;
+
+    back_align_active = 0U;
+}
+
+/* ============================================================================
+ * NGAT THOI GIAN THUC 200Hz (5ms)
+ * ============================================================================ */
+void Motion_SysTick_Handler_5ms(void)
+{
+    sys_tick_ms += 5U;
+    if (!motion_ready) return;
+
+    /* 1. Doc Encoder: nhan -1 cho Encoder trai theo dung phan cung.
+     * Delta moi tick ep ve int16_t: dung ca khi bo dem phan cung 16-bit bi tran (65535 -> 0).
+     * Cong don delta (trip) thay vi lay hieu 2 so dem tuyet doi => khong sai khi chay dai. */
+    int32_t cur_enc_l = -Encoder_Get_Left_Count();
+    int32_t cur_enc_r =  Encoder_Get_Right_Count();
+
+    int32_t delta_l = (int16_t)(cur_enc_l - debug_enc_l);
+    int32_t delta_r = (int16_t)(cur_enc_r - debug_enc_r);
+    debug_enc_l = cur_enc_l;
+    debug_enc_r = cur_enc_r;
+
+    trip_l += delta_l;
+    trip_r += delta_r;
+
+    /* Xung 2 banh chay duoc trong 1 tick (khong dau): dung phat hien bi tuong chan */
+    enc_step_pulses = 0.5f * (fabsf((float)delta_l) + fabsf((float)delta_r));
+
+    /* QUANG DUONG DI THANG TINH BANG XUNG: trung binh |xung| cua 2 banh */
+    debug_traveled_pulses = (MOTION_ABS32(trip_l) + MOTION_ABS32(trip_r)) / 2;
+    debug_traveled_mm     = PULSES_TO_MM(debug_traveled_pulses);
+
+    /* Odometry pose theo mm. cur_enc_l DA nhan -1 nen delta_l KHONG nhan them dau tru. */
+    float ds = ((float)(delta_l + delta_r) * 0.5f) / PULSES_PER_MM_CAL;
+
+    robot_pose.v_linear = (0.75f * robot_pose.v_linear) + (0.25f * (ds / dt_step));
+
+    /* Cap nhat goc tu Gyro MPU6500 */
+    MPU_Update_Angle(dt_step);
+    robot_pose.w_angular = live_gz_rad_s;
+
+    float d_theta   = robot_pose.w_angular * dt_step;
+    float theta_mid = MPU_Wrap_To_Pi(robot_pose.theta + d_theta * 0.5f);
+
+    robot_pose.x    += ds * cosf(theta_mid);
+    robot_pose.y    += ds * sinf(theta_mid);
+    robot_pose.theta = MPU_Wrap_To_Pi(robot_pose.theta + d_theta);
+
+    /* 2. Dang lui vao tuong de tu chinh huong: chiem quyen dieu khien motor */
+    if (back_align_active != 0U)
+    {
+        Back_Align_Step();
+        return;
+    }
+
+    /* 3. Che do TIEN THANG: UU TIEN 1 = sat tuong, UU TIEN 2 = du xung (xet truoc IR / PID) */
+    if (current_mode == MOTION_FORWARD)
+    {
+        uint8_t hit_wall = 0U;
+#if FWD_WALL_STOP_ENABLE
+        hit_wall = Stall_Detect(FWD_WALL_MOVING_PULSES_TICK,
+                                FWD_WALL_STALL_PULSES_TICK,
+                                FWD_WALL_STALL_TICKS);
+#endif
+        /* target da gom ca 3cm bu neu co */
+        int32_t stop_target_pulses = (target_distance_pulses > STOP_BRAKE_LEAD_PULSES) ?
+                                     (target_distance_pulses - STOP_BRAKE_LEAD_PULSES) : target_distance_pulses;
+
+        if ((hit_wall != 0U) || (debug_traveled_pulses >= stop_target_pulses))
+        {
+            Brake_Stop();
+            current_mode     = MOTION_STOP;
+            forward_hit_wall = hit_wall;      // phai dat truoc forward_done
+            forward_done     = 1U;
+            return;
+        }
+
+        Forward_Control();
+        return;
+    }
+
+    /* 4. Che do XOAY TAI CHO (R = 0 => vl = -vr) */
+    if (current_mode == MOTION_TURN)
+    {
+        static uint16_t turn_settle = 0U;
+
+        float heading_err = MPU_Wrap_To_Pi(target_heading_rad - robot_pose.theta);
+        float abs_err     = fabsf(heading_err);
+
+        if (abs_err <= 0.015f && fabsf(robot_pose.w_angular) < 0.08f)
+        {
+            if (++turn_settle >= 6U)
+            {
+                Brake_Stop();
+                current_mode = MOTION_STOP;
+                turn_done    = 1U;
+                return;
+            }
+        }
+        else
+        {
+            turn_settle = 0U;
+        }
+
+        float speed = turn_speed_pwm;
+        if (abs_err < 0.50f)
+        {
+            speed = V_MIN_F + (turn_speed_pwm - V_MIN_F) * (abs_err / 0.50f);
+        }
+
+        float v_turn_cmd = (heading_err > 0.0f) ? (-speed) : speed;
+
+        Motor_Set_Speeds_Smooth(v_turn_cmd, -v_turn_cmd);
+        return;
+    }
+
+    if (current_mode == MOTION_STOP)
+    {
+        Brake_Stop();
+    }
+}
+
+/* ============================================================================
+ * CAC HAM DIEU HUONG CAP CAO GOI TU MAZE.C VA MAIN.C
+ * ============================================================================ */
+
+/**
+ * @brief Tien thang mot so XUNG cho truoc. Dung khi cham tuong (uu tien) hoac du xung
+ *        (kiem tra forward_hit_wall sau khi ham tra ve de biet dung vi ly do nao).
+ */
+void Move_Forward_Pulses(int32_t pulses)
+{
+    if (pulses < 0)
+    {
+        pulses = 0;
+    }
+
+    /* Chi cong them xung bu cho buoc tien dau tien sau khi can chinh, roi xoa ngay */
+    pulses += pending_extra_forward_pulses;
+    pending_extra_forward_pulses = 0;
+
+    Run_State_Reset();
+    target_distance_pulses = pulses;
+
+    forward_done = 0U;
+    current_mode = MOTION_FORWARD;
+
+    uint32_t start_time = sys_tick_ms;
+    uint32_t timeout_ms = (uint32_t)(PULSES_TO_MM(pulses) * 8.0f) + 1500U;
+
+    while (!forward_done && ((sys_tick_ms - start_time) < timeout_ms))
+    {
+        __WFI();
+    }
+
+    current_mode = MOTION_STOP;
+    Brake_Stop();
+    Motion_Delay_MS(60U);
+}
+
+/* Giu nguyen ten cu cho maze.c: nhan mm, doi sang xung roi chay theo xung */
+void Move_Forward_Kinematics(float distance_mm)
+{
+    Move_Forward_Pulses(MM_TO_PULSES(distance_mm));
+}
+
+/* 1 o = CELL_PULSES xung (~180mm) */
+void Move_Forward_One_Cell(void)
+{
+    Move_Forward_Pulses(CELL_PULSES);
+}
+
+/* N o lien tiep chay LIEN MACH (1 lan tang toc - 1 lan giam toc, khong dung o giua cac o).
+ * Xung bu 3cm sau lan lui can chinh (neu co) van duoc Move_Forward_Pulses tu cong vao. */
+void Move_Forward_Cells(uint8_t cells)
+{
+    if (cells == 0U)
+    {
+        return;
+    }
+    Move_Forward_Pulses((int32_t)cells * (int32_t)CELL_PULSES);
+}
+
+/**
+ * @brief Lui NHE vao tuong phia sau de tu chinh huong. Chi goi khi chac chan co tuong sau xe.
+ *        Xong: goc gyro duoc dong bo = huong dich, va Move_Forward ke tiep se tien them
+ *        BACK_ALIGN_EXTRA_FWD_PULSES xung (3cm) de ve tam o.
+ *        (Turn_Left_90 / Turn_Right_90 tu goi ham nay khi phat hien co tuong; voi
+ *         Turn_Around_180 hay goi thu cong tu maze.c, vi du khi la ngo cut.)
+ */
+void Back_Align_To_Wall(void)
+{
+    current_mode = MOTION_STOP;
+
+    back_align_ticks    = 0U;
+    back_align_hold_cnt = 0U;
+    back_align_contact  = 0U;
+    back_align_pulses   = 0.0f;
+    stall_moving        = 0U;
+    stall_cnt           = 0U;
+
+    back_align_active = 1U;           // dat cuoi cung: tu day ISR moi chiem quyen motor
+
+    uint32_t start_time = sys_tick_ms;
+    uint32_t timeout_ms = (BACK_ALIGN_TIMEOUT_TICKS * 5U) + 200U;
+    while (back_align_active && ((sys_tick_ms - start_time) < timeout_ms))
+    {
+        __WFI();
+    }
+
+    if (back_align_active)            // du phong, binh thuong ISR da tu ket thuc
+    {
+        back_align_active = 0U;
+        Brake_Stop();
+    }
+
+    Motion_Delay_MS(60U);
+}
+
+/**
+ * @brief Xoay tai cho delta_rad (snap ve 4 huong chuan).
+ * @param wall_check  WALL_CHECK_LEFT / WALL_CHECK_RIGHT: kiem tra tuong ben do (luc dung yen, truoc khi xoay),
+ *                    neu co thi sau khi xoay se lui vao tuong de can chinh (tuong do se nam o phia SAU).
+ *                    WALL_CHECK_NONE: khong kiem tra (Turn_Around_180: khong co cam bien phia truoc,
+ *                    neu la ngo cut thi goi Back_Align_To_Wall() tu maze.c sau ham nay).
+ */
+static void Turn_Execute(float delta_rad, uint32_t timeout_ms, uint8_t wall_check)
+{
+    /* Neu con xung bu sau lan can chinh truoc ma chua kip ve tam o thi tien ve tam o truoc khi xoay,
+     * vi doan do nam theo huong cu, sau khi xoay se thanh sai huong. */
+    if (pending_extra_forward_pulses > 0)
+    {
+        Move_Forward_Pulses(0);       // tu dong chi di so xung bu
+    }
+
+    /* Doc IR luc dung yen (ISR khong goi IR_Update khi o che do STOP nen khong tranh chap) */
+    uint8_t wall_behind = 0U;
+    if ((wall_check != WALL_CHECK_NONE) && sensor.Active)   // IR tat -> khong du thong tin, khong tu lui
+    {
+        for (uint8_t i = 0U; i < BACK_ALIGN_IR_SAMPLES; i++)
+        {
+            IR_Update();
+            Motion_Delay_MS(5U);
+        }
+
+        float n = (wall_check == WALL_CHECK_LEFT) ? sensor.norm_l : sensor.norm_r;
+        wall_behind = (n >= IR_NO_WALL_THRESHOLD) ? 1U : 0U;
+    }
+
+    /* Dong bo goc bat dau ve mot trong bon huong chuan, roi xac dinh huong dich */
+    target_heading_rad = Snap_Heading_To_90_Deg(target_heading_rad);
+    target_heading_rad = Snap_Heading_To_90_Deg(target_heading_rad + delta_rad);
+
+    MPU_Reset_Turn_Angle();
+
+    actual_pwm_l = 0.0f;
+    actual_pwm_r = 0.0f;
+    turn_done    = 0U;
+    current_mode = MOTION_TURN;
+
+    uint32_t start_time = sys_tick_ms;
+    while (!turn_done && ((sys_tick_ms - start_time) < timeout_ms))
+    {
+        __WFI();
+    }
+
+    current_mode = MOTION_STOP;
+    Brake_Stop();
+    Motion_Delay_MS(50U);
+
+    if (wall_behind != 0U)
+    {
+        Back_Align_To_Wall();
+    }
+}
+
+/* Re trai: tuong PHAI hien tai se nam o phia SAU sau khi xoay */
+void Turn_Left_90(void)
+{
+    Turn_Execute(HALF_PI_RAD, 1500U, WALL_CHECK_RIGHT);
+}
+
+/* Re phai: tuong TRAI hien tai se nam o phia SAU sau khi xoay */
+void Turn_Right_90(void)
+{
+    Turn_Execute(-HALF_PI_RAD, 1500U, WALL_CHECK_LEFT);
+}
+
+void Turn_Around_180(void)
+{
+    Turn_Execute(PI_RAD, 1000U, WALL_CHECK_NONE);
+}

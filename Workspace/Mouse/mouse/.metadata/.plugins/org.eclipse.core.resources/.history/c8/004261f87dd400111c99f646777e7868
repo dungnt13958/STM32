@@ -1,0 +1,514 @@
+/**
+ * @file    motion.c
+ * @brief   Bộ điều khiển chuyển động vi sai 200 Hz
+ *          - HƯỚNG (theta) chỉ lấy từ gyro MPU6500 (không trộn encoder, không dùng IR)
+ *          - Đi thẳng : khóa hướng bằng PID góc (P + I + D lấy trực tiếp từ gyro)
+ *          - Rẽ       : điều khiển theo sai số góc MPU, dừng khi |sai số| <= TURN_TOL_RAD
+ *          - Encoder chỉ dùng đo quãng đường (mm) và vận tốc dài
+ *          STM32F411 Bare-metal (CMSIS)
+ *
+ *          Quy ước dấu: góc DƯƠNG = quay TRÁI (ngược chiều kim đồng hồ).
+ */
+
+#include "motion.h"
+#include "motor.h"
+#include "mpu6500.h"
+#include "encoder.h"
+#include <math.h>
+/* ================= CARDINAL HEADING ================= */
+
+// 0: hướng ban đầu
+// 1: +90 độ
+// 2: 180 độ
+// 3: -90 độ
+
+static uint8_t cardinal_heading = 0;
+
+#define TURN_VERIFY_TOL_RAD  0.0349f  // 2 độ
+
+volatile uint8_t turn_timeout = 0;
+volatile uint8_t turn_check_ok = 0;
+
+volatile float dbg_heading_target_deg = 0.0f;
+volatile float dbg_heading_measured_deg = 0.0f;
+volatile float dbg_heading_error_deg = 0.0f;
+
+/* ================= TRẠNG THÁI TOÀN CỤC ================= */
+volatile RobotPose_t robot_pose      = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+volatile float target_heading_rad    = 0.0f;
+volatile uint8_t forward_done        = 0;
+volatile uint8_t turn_done           = 0;
+volatile uint32_t sys_tick_ms        = 0;
+
+static volatile uint8_t motion_ready = 0;
+static volatile MotionMode_t current_mode = MOTION_STOP;
+
+/* ================= HẰNG SỐ CHUNG ================= */
+#define MOTION_PWM_LIMIT          1599.0f  // 100% ARR của TIM1
+#define HALF_PI_RAD               1.5707963f
+#define PI_RAD 3.14159265f
+/* ================= PROFILE VẬN TỐC TUYẾN TÍNH ================= */
+#define V_START_MM_S              100.0f   // Vận tốc khởi hành / vận tốc chạm đích (mm/s)
+#define V_CRUISE_MAX_MM_S         850.0f   // Vận tốc hành trình max (mm/s)
+#define ACCEL_MM_S2               1600.0f  // Gia tốc (mm/s^2)
+#define DECEL_DIST_MM             110.0f   // Khoảng cách bắt đầu hãm (mm)
+
+/* ================= KHÓA HƯỚNG KHI ĐI THẲNG (PID trên góc MPU) =================
+ *  u_w = Kp*err + Ki*∫err - Kd*w_gyro        (đơn vị PWM chênh lệch giữa 2 bánh)
+ *  Kd dùng trực tiếp tốc độ góc từ gyro => không cần vi phân số, không nhiễu.
+ */
+#define HEAD_KP                   450.0f   // PWM / rad
+#define HEAD_KI                   250.0f   // PWM / (rad*s)
+#define HEAD_KD                   30.0f    // PWM / (rad/s)
+#define HEAD_I_MAX                0.25f    // chặn tích phân (rad*s) => tối đa ~62 PWM
+#define HEAD_U_MAX                450.0f   // chặn lực lái tối đa (PWM)
+
+/* ================= RẼ TẠI CHỖ (điều khiển theo góc MPU) ================= */
+#define W_START_RAD_S             1.2f     // Vận tốc góc khởi đầu (rad/s)
+#define W_CRUISE_MAX_RAD_S        5.5f     // Vận tốc góc max (rad/s)
+#define ACCEL_W_RAD_S2            20.0f    // Gia tốc góc (rad/s^2)
+#define DECEL_W_RAD_S2            18.0f    // Gia tốc hãm góc (rad/s^2)
+#define TURN_KP_ANGLE             9.0f    // Vùng gần đích: w_cmd = Kp * sai_số (rad/s per rad)
+#define TURN_TOL_RAD              0.0087f   // Dung sai góc dừng (~0.7 độ)
+#define TURN_SETTLE_W_RAD_S       0.08f    // Coi là đã đứng yên khi |w| < giá trị này
+#define TURN_SETTLE_TICKS         10        // Giữ ổn định 6 tick (30 ms) mới kết thúc
+#define TURN_FF_BASE_PWM          120.0f   // PWM tối thiểu để 2 bánh bắt đầu quay (chỉnh theo xe)
+#define TURN_FF_PWM_PER_RAD_S     50.0f    // ~ Kff_linear(1.45) * (W/2): PWM cho mỗi rad/s
+#define TURN_PWM_MAX              800.0f   // Chặn PWM khi xoay
+
+/* ================= LÀM MƯỢT ================= */
+#define VEL_LPF_ALPHA             0.75f    // LPF vận tốc dài (75% cũ, 25% mới)
+#define PWM_MAX_SLEW_RATE         70.0f    // Độ dốc PWM tối đa mỗi 5 ms
+
+/* ================= BIẾN NỘI BỘ ================= */
+static float target_distance_mm   = 0.0f;
+static float traveled_mm          = 0.0f;  // Quãng đường tích lũy từ encoder (cập nhật trong ISR)
+static float profile_v_target     = 0.0f;
+static float profile_w_target     = 0.0f;
+static float heading_i            = 0.0f;  // Tích phân của bộ khóa hướng
+static uint8_t turn_settle        = 0;
+
+static int32_t last_enc_l = 0;
+static int32_t last_enc_r = 0;
+
+static float actual_pwm_l         = 0.0f;
+static float actual_pwm_r         = 0.0f;
+
+static PID_t pid_linear;
+static PID_t pid_angular;          // Chỉ dùng cho vòng vận tốc góc khi RẼ
+
+/* ================= TIỆN ÍCH ================= */
+static inline float clampf(float x, float lo, float hi) {
+    return (x < lo) ? lo : ((x > hi) ? hi : x);
+}
+
+static void PID_Init(PID_t *pid, float kp, float ki, float kd, float kff, float out_min, float out_max, float i_max) {
+    pid->kp = kp;
+    pid->ki = ki;
+    pid->kd = kd;
+    pid->kff = kff;
+    pid->out_min = out_min;
+    pid->out_max = out_max;
+    pid->i_max = i_max;
+    pid->integral = 0.0f;
+    pid->prev_meas = 0.0f;
+}
+
+static float PID_Compute(PID_t *pid, float error, float measured, float dt) {
+    // 1. Tích phân chống bão hòa
+    pid->integral += error * dt;
+    if (pid->integral > pid->i_max)  pid->integral = pid->i_max;
+    if (pid->integral < -pid->i_max) pid->integral = -pid->i_max;
+
+    // 2. Vi phân theo biến đo
+    float d_meas = (measured - pid->prev_meas) / dt;
+    pid->prev_meas = measured;
+
+    // 3. Tổng hợp
+    float output = (pid->kp * error) + (pid->ki * pid->integral) - (pid->kd * d_meas);
+
+    if (output > pid->out_max) output = pid->out_max;
+    if (output < pid->out_min) output = pid->out_min;
+
+    return output;
+}
+
+/**
+ * @brief Bộ khóa hướng: sai số góc (từ MPU) -> lực lái chênh lệch 2 bánh
+ */
+static float Heading_Hold(float heading_err, float w_gyro, float dt) {
+    heading_i += heading_err * dt;
+    heading_i = clampf(heading_i, -HEAD_I_MAX, HEAD_I_MAX);
+
+    float u = (HEAD_KP * heading_err) + (HEAD_KI * heading_i) - (HEAD_KD * w_gyro);
+    return clampf(u, -HEAD_U_MAX, HEAD_U_MAX);
+}
+
+/**
+ * @brief Bộ giới hạn độ dốc PWM (Slew-Rate Limiter)
+ */
+static void Motor_Set_Speeds_Smooth(float target_l, float target_r) {
+    float delta_l = clampf(target_l - actual_pwm_l, -PWM_MAX_SLEW_RATE, PWM_MAX_SLEW_RATE);
+    actual_pwm_l += delta_l;
+
+    float delta_r = clampf(target_r - actual_pwm_r, -PWM_MAX_SLEW_RATE, PWM_MAX_SLEW_RATE);
+    actual_pwm_r += delta_r;
+
+    Motor_Set_Speeds((int16_t)actual_pwm_l, (int16_t)actual_pwm_r);
+}
+
+/**
+ * @brief Đặt lại odometry. Đồng thời đặt hướng tham chiếu = 0 để robot không tự xoay
+ *        (theta = 0 thì target_heading cũng phải = 0).
+ */
+void Odometry_Reset(void) {
+    __disable_irq();
+    robot_pose.x = 0.0f;
+    robot_pose.y = 0.0f;
+    robot_pose.theta = 0.0f;
+    robot_pose.v_linear = 0.0f;
+    robot_pose.w_angular = 0.0f;
+    target_heading_rad = 0.0f;
+    heading_i = 0.0f;
+    traveled_mm = 0.0f;
+    actual_pwm_l = 0.0f;
+    actual_pwm_r = 0.0f;
+    Encoder_Reset();
+    last_enc_l = 0;
+    last_enc_r = 0;
+    __enable_irq();
+
+    cardinal_heading = 0;
+    target_heading_rad = 0.0f;
+}
+
+void Motion_Delay_MS(uint32_t ms) {
+    uint32_t start = sys_tick_ms;
+    while ((sys_tick_ms - start) < ms) {
+        __NOP();
+    }
+}
+
+void Motion_Init(void) {
+    Encoder_Init();
+
+    // Vận tốc dài: PI + Feedforward (Kd = 0 để không khuếch đại nhiễu encoder)
+    PID_Init(&pid_linear, 1.40f, 3.50f, 0.0f, 1.45f, -MOTION_PWM_LIMIT, MOTION_PWM_LIMIT, 200.0f);
+
+    // Vận tốc góc (chỉ dùng khi rẽ). Kff = 0 vì feedforward góc tính riêng trong lúc rẽ.
+    PID_Init(&pid_angular, 460.0f, 8.0f, 12.0f, 0.0f, -600.0f, 600.0f, 25.0f);
+
+    // SysTick 200 Hz (5 ms)
+    SysTick->LOAD = (SystemCoreClock / 200U) - 1U;
+    SysTick->VAL  = 0U;
+    SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk |
+                    SysTick_CTRL_TICKINT_Msk   |
+                    SysTick_CTRL_ENABLE_Msk;
+
+    Odometry_Reset();
+    current_mode = MOTION_STOP;
+    motion_ready = 1;
+}
+
+/**
+ * @brief Vòng lặp kín 200 Hz (gọi từ SysTick_Handler)
+ */
+void Motion_SysTick_Handler_5ms(void) {
+    sys_tick_ms += 5;
+    if (!motion_ready) return;
+
+    const float dt = 0.005f;
+
+    /* ==================================================================== */
+    /* 1. ENCODER -> QUÃNG ĐƯỜNG & VẬN TỐC DÀI                              */
+    /* ==================================================================== */
+    int32_t cur_enc_l = Encoder_Get_Left_Count();
+    int32_t cur_enc_r = Encoder_Get_Right_Count();
+
+    int32_t delta_l = cur_enc_l - last_enc_l;
+    int32_t delta_r = cur_enc_r - last_enc_r;
+    last_enc_l = cur_enc_l;
+    last_enc_r = cur_enc_r;
+
+    float ds_l = (float)delta_l / PULSES_PER_MM;
+    float ds_r = (float)delta_r / PULSES_PER_MM;
+    float ds   = (ds_r + ds_l) * 0.5f;
+
+    traveled_mm += ds;
+
+    float v_raw = ds / dt;
+    robot_pose.v_linear = (VEL_LPF_ALPHA * robot_pose.v_linear) + ((1.0f - VEL_LPF_ALPHA) * v_raw);
+
+    /* ==================================================================== */
+    /* 2. HƯỚNG: HOÀN TOÀN TỪ GYRO MPU6500 (không trộn encoder)             */
+    /*    Nếu driver MPU của bạn có sẵn góc yaw đã tích phân, có thể gán     */
+    /*    thẳng robot_pose.theta = <yaw của driver> thay cho 3 dòng tích phân */
+    /* ==================================================================== */
+    MPU_Update_Angle(dt);
+    const float w_gyro = live_gz_rad_s;
+    robot_pose.w_angular = w_gyro;
+
+    float d_theta   = w_gyro * dt;
+    float theta_old = robot_pose.theta;
+    float theta_mid = MPU_Wrap_To_Pi(theta_old + d_theta * 0.5f);
+    float theta_new = MPU_Wrap_To_Pi(theta_old + d_theta);
+
+    robot_pose.x += ds * cosf(theta_mid);
+    robot_pose.y += ds * sinf(theta_mid);
+    robot_pose.theta = theta_new;
+
+    /* Sai số hướng so với hướng tham chiếu (luôn tính từ góc MPU) */
+    const float heading_err = MPU_Wrap_To_Pi(target_heading_rad - theta_new);
+
+    /* ==================================================================== */
+    /* 3. ĐIỀU KHIỂN                                                         */
+    /* ==================================================================== */
+
+    // ---------------------- CHẾ ĐỘ 1: RẼ TẠI CHỖ ----------------------
+    if (current_mode == MOTION_TURN) {
+        float abs_err = fabsf(heading_err);
+
+        // Điều kiện dừng: sai số góc nhỏ + đã đứng yên đủ lâu
+        if (abs_err <= TURN_TOL_RAD && fabsf(w_gyro) < TURN_SETTLE_W_RAD_S) {
+            if (++turn_settle >= TURN_SETTLE_TICKS) {
+                Motor_Short_Brake();
+                actual_pwm_l = 0.0f;
+                actual_pwm_r = 0.0f;
+                current_mode = MOTION_STOP;
+                turn_done = 1;
+                return;
+            }
+        } else {
+            turn_settle = 0;
+        }
+
+        // Giới hạn tăng tốc
+        if (profile_w_target < W_CRUISE_MAX_RAD_S) {
+            profile_w_target += ACCEL_W_RAD_S2 * dt;
+            if (profile_w_target > W_CRUISE_MAX_RAD_S) profile_w_target = W_CRUISE_MAX_RAD_S;
+        }
+
+        // Giới hạn hãm: sqrt(2*a*sai_số) đảm bảo dừng đúng đích;
+        // gần đích chuyển sang luật tuyến tính w = Kp*sai_số để không bị rung (chattering)
+        float w_stop = sqrtf(2.0f * DECEL_W_RAD_S2 * abs_err);
+        float w_lin  = TURN_KP_ANGLE * abs_err;
+        float w_mag  = fminf(profile_w_target, fminf(w_stop, w_lin));
+        if (abs_err <= TURN_TOL_RAD) w_mag = 0.0f;   // trong dung sai => ra lệnh đứng yên
+
+        float w_cmd = (heading_err > 0.0f) ? w_mag : -w_mag;
+
+        // Feedforward: bù ma sát tĩnh (liên tục theo w_mag, không nhảy bậc) + tỉ lệ vận tốc
+        float ff = TURN_FF_BASE_PWM * fminf(w_mag / 0.30f, 1.0f) + TURN_FF_PWM_PER_RAD_S * w_mag;
+        if (w_cmd < 0.0f) ff = -ff;
+
+        // PI vận tốc góc (đo bằng gyro)
+        float u_w = ff + PID_Compute(&pid_angular, w_cmd - w_gyro, w_gyro, dt);
+        u_w = clampf(u_w, -TURN_PWM_MAX, TURN_PWM_MAX);
+
+        Motor_Set_Speeds_Smooth(-u_w, u_w);
+        return;
+    }
+
+    // ---------------------- CHẾ ĐỘ 2: TIẾN THẲNG + KHÓA HƯỚNG ------------------------
+    if (current_mode == MOTION_FORWARD) {
+        float remain_dist = target_distance_mm - fabsf(traveled_mm);
+
+        if (remain_dist <= 0.0f) {
+            Motor_Short_Brake();
+            actual_pwm_l = 0.0f;
+            actual_pwm_r = 0.0f;
+            current_mode = MOTION_STOP;
+            forward_done = 1;
+            return;
+        }
+
+        // Profile vận tốc dài
+        if (remain_dist <= DECEL_DIST_MM) {
+            float decel_target = V_START_MM_S +
+                (V_CRUISE_MAX_MM_S - V_START_MM_S) * (remain_dist / DECEL_DIST_MM);
+            if (profile_v_target > decel_target) {
+                profile_v_target -= ACCEL_MM_S2 * dt * 1.4f;
+            }
+        } else if (profile_v_target < V_CRUISE_MAX_MM_S) {
+            profile_v_target += ACCEL_MM_S2 * dt;
+            if (profile_v_target > V_CRUISE_MAX_MM_S) profile_v_target = V_CRUISE_MAX_MM_S;
+        }
+
+        // Kênh tịnh tiến: Feedforward + PI
+        float v_error = profile_v_target - robot_pose.v_linear;
+        float u_v = (pid_linear.kff * profile_v_target) +
+                    PID_Compute(&pid_linear, v_error, robot_pose.v_linear, dt);
+
+        // Kênh góc: KHÓA HƯỚNG bằng sai số góc MPU
+        float u_w = Heading_Hold(heading_err, w_gyro, dt);
+
+        // Chừa chỗ cho lực lái: không để u_v ăn hết dải PWM
+        u_v = clampf(u_v, 0.0f, MOTION_PWM_LIMIT - fabsf(u_w));
+
+        float target_pwm_l = clampf(u_v - u_w, 0.0f, MOTION_PWM_LIMIT);
+        float target_pwm_r = clampf(u_v + u_w, 0.0f, MOTION_PWM_LIMIT);
+
+        Motor_Set_Speeds_Smooth(target_pwm_l, target_pwm_r);
+        return;
+    }
+
+    if (current_mode == MOTION_STOP) {
+        Motor_Short_Brake();
+        actual_pwm_l = 0.0f;
+        actual_pwm_r = 0.0f;
+    }
+}
+
+/* ================= LỆNH ĐIỀU HƯỚNG CẤP CAO ================= */
+
+void Move_Forward_Kinematics(float distance_mm) {
+    // Nạp trạng thái trong vùng cấm ngắt để ISR không đọc giữa chừng.
+    // KHÔNG đụng vào target_heading_rad: hướng tham chiếu được giữ xuyên suốt các lệnh.
+    __disable_irq();
+    traveled_mm          = 0.0f;
+    target_distance_mm   = distance_mm;
+    profile_v_target     = V_START_MM_S;
+    pid_linear.integral  = 0.0f;
+    pid_linear.prev_meas = robot_pose.v_linear;
+    heading_i            = 0.0f;
+    forward_done         = 0;
+    current_mode         = MOTION_FORWARD;
+    __enable_irq();
+
+    uint32_t start_time = sys_tick_ms;
+    uint32_t timeout_ms = (uint32_t)(distance_mm * 2.0f) + 800;
+
+    while (!forward_done && ((sys_tick_ms - start_time) < timeout_ms)) {
+        __WFI();
+    }
+
+    current_mode = MOTION_STOP;
+    Motor_Short_Brake();
+    Motion_Delay_MS(80);
+}
+
+void Move_Forward_One_Cell(void) {
+    Move_Forward_Kinematics(180.0f);
+}
+
+/**
+ * @brief Rẽ delta_rad (dương = trái, âm = phải) dựa hoàn toàn vào góc MPU.
+ *        Hướng đích được cộng dồn vào target_heading_rad nên sai số không tích lũy qua nhiều lần rẽ.
+ */
+static void Execute_Turn_Kinematics(float delta_rad)
+{
+    if (delta_rad == 0.0f) return;
+
+    // Tính hướng đích tiếp theo
+    // Dương: trái, âm: phải
+
+
+// Số bước 90 độ cần quay
+int8_t quarter_steps = (int8_t)lroundf(delta_rad / HALF_PI_RAD);
+
+// Kiểm tra góc yêu cầu phải là bội số của 90 độ
+if (quarter_steps == 0 ||
+    fabsf(delta_rad - quarter_steps * HALF_PI_RAD) > 0.01f)
+{
+    return;
+}
+
+// Tính hướng mới, hỗ trợ cả +90, -90, +180, -180
+int next = ((int)cardinal_heading + quarter_steps) % 4;
+
+if (next < 0)
+{
+    next += 4;
+}
+
+uint8_t next_heading = (uint8_t)next;
+
+    // Góc mục tiêu luôn là một trong bốn hướng chính
+    float new_target = Heading_Index_To_Rad(next_heading);
+
+    __disable_irq();
+
+    target_heading_rad = new_target;
+
+    profile_w_target = W_START_RAD_S;
+
+    pid_angular.integral = 0.0f;
+    pid_angular.prev_meas = robot_pose.w_angular;
+
+    turn_settle = 0;
+    turn_done = 0;
+
+    turn_timeout = 0;
+    turn_check_ok = 0;
+
+    current_mode = MOTION_TURN;
+
+    __enable_irq();
+
+    // Timeout
+    uint32_t start_time = sys_tick_ms;
+
+    uint32_t timeout_ms =
+        900U + (uint32_t)(fabsf(delta_rad) * 600.0f);
+
+    while (!turn_done &&
+           ((sys_tick_ms - start_time) < timeout_ms))
+    {
+        __WFI();
+    }
+
+    // Kiểm tra kết quả
+    if (turn_done)
+    {
+        // Chỉ cập nhật hướng logic khi rẽ thành công
+        cardinal_heading = next_heading;
+    }
+    else
+    {
+        turn_timeout = 1;
+    }
+
+    // Kiểm tra góc MPU cuối cùng
+    float final_error = MPU_Wrap_To_Pi(
+        target_heading_rad - robot_pose.theta
+    );
+
+    dbg_heading_target_deg =
+        target_heading_rad * 57.2957795f;
+
+    dbg_heading_measured_deg =
+        MPU_Wrap_To_Pi(robot_pose.theta) * 57.2957795f;
+
+    dbg_heading_error_deg =
+        final_error * 57.2957795f;
+
+    turn_check_ok =
+        (turn_done &&
+         (fabsf(final_error) <= TURN_VERIFY_TOL_RAD));
+
+    current_mode = MOTION_STOP;
+
+    Motor_Short_Brake();
+
+    Motion_Delay_MS(60);
+}
+
+void Turn_Left_90(void) {
+    Execute_Turn_Kinematics(HALF_PI_RAD);
+}
+
+void Turn_Right_90(void) {
+    Execute_Turn_Kinematics(-HALF_PI_RAD);
+}
+
+/* Quay đầu = 2 lần rẽ phải 90°: tránh nhập nhằng hướng quay khi sai số góc = ±180° */
+void Turn_Around_180(void) {
+    Execute_Turn_Kinematics(HALF_PI_RAD * 2);
+}
+
+static float Heading_Index_To_Rad(uint8_t index)
+{
+    return MPU_Wrap_To_Pi(
+        (float)(index & 0x03U) * HALF_PI_RAD
+    );
+}

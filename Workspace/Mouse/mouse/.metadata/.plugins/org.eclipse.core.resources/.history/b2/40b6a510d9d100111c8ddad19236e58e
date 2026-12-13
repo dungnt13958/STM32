@@ -1,0 +1,338 @@
+/**
+ * @file    main.c
+ * @brief   Giải mê cung FloodFill trọng số đều kết hợp PID IMU & cân bằng 2 vách IR:
+ *          - Phát hiện tường hai bên -> Đi thẳng liền mạch xuyên qua các ô, không dừng lại kiểm tra.
+ *          - Chỉ dừng và xoay tại ngã rẽ thật sự hoặc khi gặp tường chắn phía trước.
+ */
+
+#include "stm32f4xx.h"
+#include "system_ui.h"
+#include "motor.h"
+#include "encoder.h"
+#include "mpu6500.h"
+#include "ir_sensor.h"
+#include "motion.h"
+#include "maze.h"
+#include <stdbool.h>
+
+#define HAND_TRIGGER_LEFT_100           78
+#define CELL_SCAN_LEAD_MM               60.0f   // Quét vách ô mới tại mốc 120mm (cách tâm ô 60mm)
+
+static const int8_t  dx_step[4]   = { 0,  1,  0, -1 };
+static const int8_t  dy_step[4]   = { 1,  0, -1,  0 };
+static const uint8_t mask_step[4] = { WALL_NORTH, WALL_EAST, WALL_SOUTH, WALL_WEST };
+static bool map_saved_ready       = false;
+
+static void Main_Set_4LEDs(uint8_t l1, uint8_t l2, uint8_t l3, uint8_t l4)
+{
+    if (l1) GPIOB->BSRR = (1U << 2U); else GPIOB->BSRR = (1U << (2U + 16U));
+    if (l2) GPIOB->BSRR = (1U << 1U); else GPIOB->BSRR = (1U << (1U + 16U));
+    if (l3) GPIOB->BSRR = (1U << 0U); else GPIOB->BSRR = (1U << (0U + 16U));
+    if (l4) GPIOA->BSRR = (1U << 7U); else GPIOA->BSRR = (1U << (7U + 16U));
+}
+
+static void Main_Update_Wall_LEDs(void)
+{
+    Main_Set_4LEDs(sensor.SeeLeftWall  ? 1U : 0U,
+                   sensor.SeeFrontWall ? 1U : 0U,
+                   sensor.SeeFrontWall ? 1U : 0U,
+                   sensor.SeeRightWall ? 1U : 0U);
+}
+
+static void Main_Countdown_3s(void)
+{
+    for (uint8_t i = 0U; i < 3U; i++)
+    {
+        Main_Set_4LEDs(1U, 1U, 1U, 1U); Motion_Delay_MS(150U);
+        Main_Set_4LEDs(0U, 0U, 0U, 0U); Motion_Delay_MS(150U);
+    }
+    Motion_Delay_MS(300U);
+}
+
+static void Main_Goal_Celebration(void)
+{
+    for (uint8_t i = 0U; i < 8U; i++)
+    {
+        Main_Set_4LEDs(1U, 0U, 0U, 0U); Motion_Delay_MS(50U);
+        Main_Set_4LEDs(0U, 1U, 0U, 0U); Motion_Delay_MS(50U);
+        Main_Set_4LEDs(0U, 0U, 1U, 0U); Motion_Delay_MS(50U);
+        Main_Set_4LEDs(0U, 0U, 0U, 1U); Motion_Delay_MS(50U);
+    }
+}
+
+static bool Main_Wait_Left_IR_Hand_Trigger(void)
+{
+    static uint8_t hold_cnt = 0U;
+
+    if ((sensor.lss_val >= HAND_TRIGGER_LEFT_100) || Sensors_OccludedLeft())
+    {
+        hold_cnt++;
+        if (hold_cnt >= 3U)
+        {
+            hold_cnt = 0U;
+            return true;
+        }
+    }
+    else
+    {
+        hold_cnt = 0U;
+    }
+
+    return false;
+}
+
+static void Robot_Reset_Pose(void)
+{
+    robot_pose.x         = 0.0f;
+    robot_pose.y         = 0.0f;
+    robot_pose.theta     = 0.0f;
+    robot_pose.v_linear  = 0.0f;
+    robot_pose.w_angular = 0.0f;
+    target_heading_rad   = 0.0f;
+}
+
+static void Robot_Execute_Turn(Direction_t next_dir)
+{
+    int8_t diff = (int8_t)next_dir - (int8_t)robot_dir;
+    if (diff == -3) diff = 1;
+    if (diff == 3)  diff = -1;
+
+    if (diff == 1)
+    {
+        Turn_Right_90();
+    }
+    else if (diff == -1)
+    {
+        Turn_Left_90();
+    }
+    else if (diff == 2 || diff == -2)
+    {
+        Turn_Around_180();
+    }
+
+    robot_dir = next_dir;
+}
+
+static void Robot_Advance_Coord(void)
+{
+    int8_t nx = (int8_t)robot_x + dx_step[robot_dir];
+    int8_t ny = (int8_t)robot_y + dy_step[robot_dir];
+
+    if (nx >= 0 && nx < (int8_t)MAZE_SIZE) robot_x = (uint8_t)nx;
+    if (ny >= 0 && ny < (int8_t)MAZE_SIZE) robot_y = (uint8_t)ny;
+}
+
+static bool Main_Is_Destination(bool to_home)
+{
+    if (to_home)
+    {
+        return (robot_x == 0U && robot_y == 0U);
+    }
+    return Maze_Is_Goal(robot_x, robot_y);
+}
+
+static void Main_Update_Map_And_Solve(bool to_home)
+{
+    Main_Update_Wall_LEDs();
+    Maze_Update_Walls();
+
+    if (to_home)
+    {
+        Maze_FloodFill_To_Target(0U, 0U);
+    }
+    else
+    {
+        Maze_FloodFill();
+    }
+}
+
+/* ============================================================================
+ * HÀM CHẠY THẲNG LIỀN MẠCH KHI CÓ TƯỜNG HAI BÊN HOẶC ĐƯỜNG THẲNG FLOODFILL
+ * ============================================================================ */
+static void Main_Run_Straight_Corridor_And_Cells(bool to_home)
+{
+    float cur_target_mm     = CELL_SIZE_MM; // 180.0f mm cho ô đầu tiên
+    bool  scanned_this_cell = false;
+
+    /* Khởi chạy thẳng không phanh (brake_at_target = 0) */
+    Motion_Start_Continuous_Straight(cur_target_mm);
+
+    uint32_t t_cell_start = sys_tick_ms;
+
+    while (!Motion_Has_Reached_Target())
+    {
+        /* 1. Nếu có tường phía trước và xe đã tiến tới mốc 3cm cách tường -> Dừng tại tâm ô */
+        if (sensor.Active && sensor.SeeFrontWall && sensor.AtFront3cm)
+        {
+            if (!scanned_this_cell && (debug_traveled_mm >= (cur_target_mm - 110.0f)))
+            {
+                Robot_Advance_Coord();
+                Main_Update_Map_And_Solve(to_home);
+                scanned_this_cell = true;
+            }
+            break;
+        }
+
+        /* 2. Khi Encoder báo xe đã lăn bánh được 120mm vào trong ô mới (cách tâm ô 60mm) */
+        if (!scanned_this_cell &&
+            (debug_traveled_mm >= (cur_target_mm - CELL_SCAN_LEAD_MM)))
+        {
+            scanned_this_cell = true;
+            t_cell_start      = sys_tick_ms;
+
+            /* Cập nhật tọa độ sang ô mới và giải lại FloodFill ngay khi xe đang chạy */
+            Robot_Advance_Coord();
+            Main_Update_Map_And_Solve(to_home);
+
+            if (!Main_Is_Destination(to_home))
+            {
+                /* QUY TẮC 1: Nếu phát hiện TƯỜNG HAI BÊN và phía trước KHÔNG có tường -> Đi thẳng tiếp! */
+                bool corridor_two_walls = (sensor.SeeLeftWall && sensor.SeeRightWall && !sensor.SeeFrontWall);
+
+                /* QUY TẮC 2: Hoặc FloodFill báo hướng tốt nhất tại ô này vẫn là đi thẳng */
+                Direction_t next_dir = Maze_Get_Best_Direction();
+                bool floodfill_straight = ((next_dir == robot_dir) &&
+                                           !sensor.SeeFrontWall &&
+                                           ((maze_walls[robot_x][robot_y] & mask_step[robot_dir]) == 0U));
+
+                if (corridor_two_walls || floodfill_straight)
+                {
+                    /* Cộng thêm +180mm để xe chạy vọt thẳng qua tâm ô mà không dừng lại! */
+                    cur_target_mm     += CELL_SIZE_MM;
+                    scanned_this_cell  = false;
+                    Motion_Extend_Target_MM(CELL_SIZE_MM);
+                    continue;
+                }
+            }
+
+            /* Chỉ khi gặp ngã rẽ cần đổi hướng, gặp tường trước hoặc đã tới Đích mới giảm tốc dừng */
+            Motion_Lock_Brake_At_Target();
+        }
+
+        /* Bảo vệ chống kẹt cơ khí (quá 3.5 giây trên 1 ô) */
+        if ((sys_tick_ms - t_cell_start) > 3500U)
+        {
+            break;
+        }
+    }
+
+    Motion_Stop_Immediate();
+}
+
+/* ============================================================================
+ * CHU TRÌNH SEARCH RUN: (0,0) -> ĐÍCH (7,7)-(8,8) -> QUAY VỀ (0,0)
+ * ============================================================================ */
+static void Run_Search_To_Goal_And_Return_Home(void)
+{
+    Main_Countdown_3s();
+
+    IR_Enable();
+    sensor.Active = true;
+    Motion_Delay_MS(20U); // Chờ 4 chu kỳ SysTick 5ms cập nhật cảm biến IR ổn định
+
+    if (!map_saved_ready)
+    {
+        Maze_Init();
+    }
+    else
+    {
+        robot_x   = 0U;
+        robot_y   = 0U;
+        robot_dir = DIR_NORTH;
+    }
+
+    Robot_Reset_Pose();
+
+    /* ------------------------------------------------------------------------
+     * GIAI ĐOẠN 1: CHẠY FLOODFILL TỪ (0, 0) TỚI ĐÍCH TRUNG TÂM (7,7)-(8,8)
+     * ------------------------------------------------------------------------ */
+    Main_Update_Map_And_Solve(false);
+
+    while (!Main_Is_Destination(false))
+    {
+        Direction_t next_dir = Maze_Get_Best_Direction();
+
+        /* Chỉ rẽ khi hướng mới khác hướng hiện tại (nếu có tường 2 bên, next_dir luôn == robot_dir) */
+        if (next_dir != robot_dir)
+        {
+            Robot_Execute_Turn(next_dir);
+            Motion_Delay_MS(20U);
+        }
+
+        /* Chạy thẳng liền mạch qua toàn bộ hành lang 2 vách và chuỗi ô thẳng */
+        Main_Run_Straight_Corridor_And_Cells(false);
+    }
+
+    Motor_Short_Brake();
+    Main_Goal_Celebration();
+    Motion_Delay_MS(150U);
+
+    /* ------------------------------------------------------------------------
+     * GIAI ĐOẠN 2: GIỮ NGUYÊN MAP, CHẠY FLOODFILL QUAY VỀ Ô XUẤT PHÁT (0, 0)
+     * ------------------------------------------------------------------------ */
+    Main_Update_Map_And_Solve(true);
+
+    while (!Main_Is_Destination(true))
+    {
+        Direction_t next_dir = Maze_Get_Best_Direction();
+
+        if (next_dir != robot_dir)
+        {
+            Robot_Execute_Turn(next_dir);
+            Motion_Delay_MS(20U);
+        }
+
+        Main_Run_Straight_Corridor_And_Cells(true);
+    }
+
+    /* ------------------------------------------------------------------------
+     * GIAI ĐOẠN 3: VỀ TỚI (0, 0) -> XOAY MŨI VỀ HƯỚNG BẮC & KHÓA LƯU MAP
+     * ------------------------------------------------------------------------ */
+    if (robot_dir != DIR_NORTH)
+    {
+        Robot_Execute_Turn(DIR_NORTH);
+    }
+
+    Robot_Reset_Pose();
+    Maze_FloodFill();
+    map_saved_ready = true;
+
+    Main_Goal_Celebration();
+}
+
+/* ============================================================================
+ * HÀM MAIN
+ * ============================================================================ */
+int main(void)
+{
+    UI_Init();
+    Motor_Init();
+    Encoder_Init();
+    MPU_Init();
+    IR_Init();
+    Motion_Init();
+
+    /* 1. Đặt xe đứng yên trên sàn để Calib điểm 0 của Gyro MPU6500 */
+    Main_Set_4LEDs(1U, 0U, 0U, 1U);
+    MPU_Calibrate_Zero();
+
+    /* 2. Bật sáng 2 LED giữa báo hiệu sẵn sàng chờ tay che cảm biến IR bên trái */
+    Main_Set_4LEDs(0U, 1U, 1U, 0U);
+    IR_Enable();
+    sensor.Active = true;
+
+    while (1)
+    {
+        if (Main_Wait_Left_IR_Hand_Trigger())
+        {
+            Main_Set_4LEDs(1U, 1U, 1U, 1U);
+            Motion_Delay_MS(200U);
+
+            Run_Search_To_Goal_And_Return_Home();
+
+            Main_Set_4LEDs(0U, 1U, 1U, 0U);
+        }
+
+        Motion_Delay_MS(50U);
+    }
+}
