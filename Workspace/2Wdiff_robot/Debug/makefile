@@ -60,8 +60,8 @@ all: main-build
 main-build: 2Wdiff_robot.elf secondary-outputs
 
 # Tool invocations
-2Wdiff_robot.elf 2Wdiff_robot.map: $(OBJS) $(USER_OBJS) G:\STM32\Workspace\2Wdiff_robot\STM32F401RETX_FLASH.ld makefile objects.list $(OPTIONAL_TOOL_DEPS)
-	arm-none-eabi-gcc -o "2Wdiff_robot.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m4 -T"G:\STM32\Workspace\2Wdiff_robot\STM32F401RETX_FLASH.ld" --specs=nosys.specs -Wl,-Map="2Wdiff_robot.map" -Wl,--gc-sections -static --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
+2Wdiff_robot.elf 2Wdiff_robot.map: $(OBJS) $(USER_OBJS) D:\STM32\Workspace\2Wdiff_robot\STM32F401RETX_FLASH.ld makefile objects.list $(OPTIONAL_TOOL_DEPS)
+	arm-none-eabi-gcc -o "2Wdiff_robot.elf" @"objects.list" $(USER_OBJS) $(LIBS) -mcpu=cortex-m4 -T"D:\STM32\Workspace\2Wdiff_robot\STM32F401RETX_FLASH.ld" --specs=nosys.specs -Wl,-Map="2Wdiff_robot.map" -Wl,--gc-sections -static --specs=nano.specs -mfpu=fpv4-sp-d16 -mfloat-abi=hard -mthumb -Wl,--start-group -lc -lm -Wl,--end-group
 	@echo 'Finished building target: $@'
 	@echo ' '
 

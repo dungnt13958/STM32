@@ -1,10 +1,10 @@
-14:08:57 **** Incremental Build of configuration Debug for project 2Wdiff_robot ****
-make -j12 all 
+13:38:19 **** Incremental Build of configuration Debug for project 2Wdiff_robot ****
+make -j16 all 
 arm-none-eabi-size  2Wdiff_robot.elf 
    text	   data	    bss	    dec	    hex	filename
-  14412	    104	   2056	  16572	   40bc	2Wdiff_robot.elf
+  20764	    104	   2072	  22940	   599c	2Wdiff_robot.elf
 Finished building: default.size.stdout
  
 
-14:08:57 Build Finished. 0 errors, 0 warnings. (took 135ms)
+13:38:19 Build Finished. 0 errors, 0 warnings. (took 193ms)
 

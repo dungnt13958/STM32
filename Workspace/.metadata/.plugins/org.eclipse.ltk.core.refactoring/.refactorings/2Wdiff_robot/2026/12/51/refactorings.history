@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<session version="1.0">
+<refactoring comment="Rename resource &apos;2Wdiff_robot/Core/Src/odometry&apos; to &apos;odometry.c&apos;" description="Rename resource &apos;odometry&apos;" flags="7" id="org.eclipse.ltk.core.refactoring.rename.resource" input="Core/Src/odometry" name="odometry.c" stamp="1797164125141" updateReferences="true"/>
+</session>

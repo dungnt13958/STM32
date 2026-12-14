@@ -1,0 +1,21 @@
+/*
+ * odometry.c
+ *
+ *  Created on: Dec 13, 2026
+ *      Author: NTD
+ */
+
+#include "odometry.h"
+
+void odomInit(robot_data_t *robot)
+{
+	robot->x = 0;
+	robot->y = 0;
+	robot->heading = 0;
+	lastTick = HAL_GetTick();
+}
+
+void odomUpdate(robot_data_t *robot)
+{
+
+}

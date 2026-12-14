@@ -1,0 +1,15 @@
+/*
+ * odometry.h
+ *
+ *  Created on: Dec 13, 2026
+ *      Author: NTD
+ */
+
+#ifndef INC_ODOMETRY_H_
+#define INC_ODOMETRY_H_
+
+#include "robotData.h"
+
+uint32_t freq_to_pwm(float omega);
+
+#endif /* INC_ODOMETRY_H_ */

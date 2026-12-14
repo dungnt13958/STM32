@@ -114,32 +114,24 @@ void mpu6050_calibrate_gz(robot_data_t* robot, mpu6050_data_t *mpu)
     }
     robot->gyroZ_bias = sum / samples;
     robot->heading = 0.0f;
-    robot->lastTick = HAL_GetTick();
+    lastTick = HAL_GetTick();
 }
 
-// Gọi liên tục trong while(1)
+// Gọi định kỳ trong while(1) theo chu kỳ dt ở main.c
 void mpu6050_update_heading(robot_data_t* robot, mpu6050_data_t* mpu)
 {
     if (robot == NULL || mpu == NULL)
     {
         return;
     }
-    uint32_t now = HAL_GetTick();
-    if (now - robot->lastTick >= 5) // Cập nhật mỗi 10 ms (100 Hz)
+    if (read_mpu(mpu))
     {
-        float dt = (now - robot->lastTick) / 1000.0f;
-        robot->lastTick = now;
+        float gz = mpu->gZ - robot->gyroZ_bias;
+        if (fabsf(gz) < 0.3f) gz = 0.0f; // Lọc nhiễu đứng yên (deadzone)
 
-        if (read_mpu(mpu))
-        {
-            float gz = mpu->gZ - robot->gyroZ_bias;
-            if (fabsf(gz) < 0.3f) gz = 0.0f; // Lọc nhiễu đứng yên (deadzone)
-
-            robot->heading += gz * dt;
-
-            // (Tùy chọn) Giữ góc trong khoảng [-180, +180]
-            if (robot->heading > 180.0f)  robot->heading -= 360.0f;
-            if (robot->heading < -180.0f) robot->heading += 360.0f;
-        }
+        robot->heading += gz * dt;
+        // (Tùy chọn) Giữ góc trong khoảng [-180, +180]
+        if (robot->heading > 180.0f)  robot->heading -= 360.0f;
+        if (robot->heading < -180.0f) robot->heading += 360.0f;
     }
 }

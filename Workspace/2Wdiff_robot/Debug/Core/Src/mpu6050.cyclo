@@ -2,4 +2,4 @@
 ../Core/Src/mpu6050.c:42:9:mpu6050_initConfig	2
 ../Core/Src/mpu6050.c:67:9:read_mpu	3
 ../Core/Src/mpu6050.c:99:6:mpu6050_calibrate_gz	5
-../Core/Src/mpu6050.c:121:6:mpu6050_update_heading	8
+../Core/Src/mpu6050.c:121:6:mpu6050_update_heading	7
